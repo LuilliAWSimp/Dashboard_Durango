@@ -1,7 +1,14 @@
-import { equipment, status, statusText, fmt } from './catalog.js';
+import { equipment, fmt } from './catalog.js';
+import { liveAllowed, emptyReading, decodeSnapshot, demoReading, sessionHeaders } from './live.js';
 const $=id=>document.getElementById(id), canvas=$('gl'), scene=$('scene');
 const groups=[...new Set(equipment.map(e=>e.group))], labelMap=new Map(), itemMap=new Map();
 const classes={active:'flow',off:'zero',none:'missing'};
+const canLive=liveAllowed(location);
+let dataMode=canLive&&document.body.dataset.defaultSource==='live'?'live':'demo';
+let liveReadings=new Map();
+const reading=e=>dataMode==='demo'?demoReading(e):(liveReadings.get(e.key)||emptyReading());
+const status=e=>reading(e).state;
+const statusText=e=>reading(e).label;
 let selected=equipment[0], quality='medium', lighting='day', showNetwork=true, motionEnabled=true, paused=matchMedia('(prefers-reduced-motion: reduce)').matches, dark=false;
 let yaw=.34, pitch=.72, zoom=1, center=[0,.45,0], dirty=true, time=0, machineTime=0, engine=null;
 // Independent, fictional machine scenario: NEVER infer a real run signal from water flow.
@@ -10,15 +17,17 @@ const demoMotion=Object.freeze({pozo_1:'moving',pozo_2:'moving',linea_1:'moving'
 const machineState=e=>demoMotion[e.key]??'unknown';
 function syncMotion(){
   const software=!!engine?.software, state=machineState(selected), moving=state==='moving';
-  $('motion-toggle').setAttribute('aria-pressed',String(motionEnabled));
-  $('motion-state').textContent=software?'Vista fija':!motionEnabled?'Pausada':paused?'En pausa':'Activa';
-  $('motion-detail').textContent=state==='unknown'?'No simulada':state==='rest'?'En reposo':software?'Vista fija':!motionEnabled||paused?'En pausa':'En movimiento';
-  $('motion-detail').dataset.state=moving&&motionEnabled&&!paused&&!software?'moving':state==='unknown'?'unknown':'rest';
+  $('motion-toggle').disabled=software||dataMode==='live';
+  $('motion-toggle').setAttribute('aria-pressed',String(motionEnabled&&dataMode==='demo'));
+  $('motion-state').textContent=dataMode==='live'?'No verificada':software?'Vista fija':!motionEnabled?'Pausada':paused?'En pausa':'Activa';
+  $('motion-detail').textContent=dataMode==='live'?'Sin señal de marcha':state==='unknown'?'No simulada':state==='rest'?'En reposo':software?'Vista fija':!motionEnabled||paused?'En pausa':'En movimiento';
+  $('motion-detail').dataset.state=dataMode==='demo'&&moving&&motionEnabled&&!paused&&!software?'moving':state==='unknown'?'unknown':'rest';
 }
 function syncLighting(){scene.dataset.light=lighting;document.body.dataset.light=lighting;}syncLighting();
-function select(e){selected=e;$('name').textContent=e.name;$('group').textContent=e.group;$('status').textContent=statusText(e);$('status').className='state '+status(e);$('flow').textContent=fmt(e.demo[0]);$('total').textContent=fmt(e.demo[1]);for(const item of equipment){const yes=String(item===e);itemMap.get(item.key)?.setAttribute('aria-pressed',yes);labelMap.get(item.key)?.setAttribute('aria-pressed',yes);}syncMotion();dirty=true;}
-for(const g of groups){const title=document.createElement('p');title.className='group-title';title.textContent=g.toUpperCase();$('items').append(title);for(const e of equipment.filter(e=>e.group===g)){const b=document.createElement('button');b.className='item';b.innerHTML=`<i class="${classes[status(e)]}"></i><span></span><small></small>`;b.querySelector('span').textContent=e.name;b.querySelector('small').textContent=e.demo[0]===null?'—':fmt(e.demo[0])+' L/s';b.addEventListener('click',()=>select(e));$('items').append(b);itemMap.set(e.key,b);const label=document.createElement('button');label.className='label';label.innerHTML=`<i class="${classes[status(e)]}"></i><span></span>`;label.querySelector('span').textContent=e.name;label.addEventListener('click',()=>select(e));$('labels').append(label);labelMap.set(e.key,label);}}
+function select(e){selected=e;$('name').textContent=e.name;$('group').textContent=e.group;$('status').textContent=statusText(e);$('status').className='state '+status(e);const r=reading(e);$('flow').textContent=fmt(r.flow);$('total').textContent=fmt(r.total);$('reading-note').textContent=dataMode==='demo'?'Lecturas de demostración, no operativas.':r.stamp?'Última lectura: '+r.stamp.replace('T',' '):'Sin fecha de lectura disponible.';for(const item of equipment){const yes=String(item===e);itemMap.get(item.key)?.setAttribute('aria-pressed',yes);labelMap.get(item.key)?.setAttribute('aria-pressed',yes);}syncMotion();dirty=true;}
+for(const g of groups){const title=document.createElement('p');title.className='group-title';title.textContent=g.toUpperCase();$('items').append(title);for(const e of equipment.filter(e=>e.group===g)){const b=document.createElement('button');b.className='item';b.innerHTML=`<i class="${classes[status(e)]}"></i><span></span><small></small>`;b.querySelector('span').textContent=e.name;b.querySelector('small').textContent=reading(e).flow===null?'—':fmt(reading(e).flow)+' L/s';b.addEventListener('click',()=>select(e));$('items').append(b);itemMap.set(e.key,b);const label=document.createElement('button');label.className='label';label.innerHTML=`<i class="${classes[status(e)]}"></i><span></span>`;label.querySelector('span').textContent=e.name;label.addEventListener('click',()=>select(e));$('labels').append(label);labelMap.set(e.key,label);}}
 select(selected);
+function updateReadings(){for(const e of equipment){const r=reading(e),b=itemMap.get(e.key),l=labelMap.get(e.key);b.querySelector('i').className=classes[r.state];l.querySelector('i').className=classes[r.state];b.querySelector('small').textContent=r.flow===null?'—':fmt(r.flow)+' L/s';b.title=r.label;l.title=r.label;}select(selected);}
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 function change(fn){fn();dirty=true;}
 $('theme').onclick=()=>change(()=>{dark=!dark;document.body.classList.toggle('dark',dark);$('theme').textContent=dark?'Modo claro':'Modo oscuro';});
@@ -228,16 +237,16 @@ function makeNetwork(){
 }
 
 // DGO-3D05: independent local motion batches. Off/missing never emit flow pulses.
-const flowUnits=equipment.filter(e=>e.sensorId!==null&&Number.isFinite(e.demo[0])&&e.demo[0]>0);
+const flowUnits=()=>equipment.filter(e=>reading(e).state==='active'&&Number.isFinite(reading(e).flow)&&reading(e).flow>0);
 const movingUnits=equipment.filter(e=>machineState(e)==='moving');
 const beltUnits=movingUnits.filter(e=>e.type==='line'||e.type==='washer');
 const rotorUnits=movingUnits.filter(e=>e.type==='well'||e.type==='syrup');
 const beltSpec=e=>e.type==='line'?{x:e.x+.15,z:e.z+.55,w:2.6,speed:.44}:{x:e.x-.25,z:e.z+.65,w:2.72,speed:.32};
 function fillFlowPoses(t,out){
   let k=0;
-  for(const e of flowUnits){const speed=.28+Math.min(1.1,Math.sqrt(e.demo[0])*.18);for(let i=0;i<4;i++){
+  for(const e of flowUnits()){const speed=.28+Math.min(1.1,Math.sqrt(reading(e).flow)*.18);for(let i=0;i<4;i++){
     const p=(t*speed+i/4)%1;out[k++]=e.x-.65+p*1.55;out[k++]=.94;out[k++]=e.z+1.25;out[k++]=0;
-  }}return out;
+  }}return k/4;
 }
 function fillBeltPoses(t,out){
   let k=0;for(const e of beltUnits){const b=beltSpec(e),len=b.w-.26,n=Math.floor(b.w/.28);for(let i=0;i<n;i++){
@@ -254,7 +263,7 @@ function fillRotorPoses(t,out){
 function motionBatches(){
   const make=fn=>{mesh=[];fn();return new Float32Array(mesh);};
   return [
-    {name:'flow',geometry:make(()=>{cyl([-.10,0,0],[.10,0,0],.052,.052,'12e5f4',8);}),poses:new Float32Array(flowUnits.length*4*4),fill:fillFlowPoses,clock:()=>time},
+    {name:'flow',geometry:make(()=>{cyl([-.10,0,0],[.10,0,0],.052,.052,'12e5f4',8);}),poses:new Float32Array(equipment.length*4*4),fill:fillFlowPoses,clock:()=>time},
     {name:'bottles',geometry:make(()=>bottle(0,0,0,'8daaa4')),poses:new Float32Array(beltUnits.reduce((n,e)=>n+Math.floor(beltSpec(e).w/.28),0)*4),fill:fillBeltPoses,clock:()=>machineTime},
     {name:'rotors',geometry:make(()=>{vertical(0,0,-.012,.035,.175,col.dark,16);box(0,.027,0,.30,.025,.055,col.steel);box(0,.027,0,.055,.025,.30,col.steel);vertical(0,0,.04,.027,.055,col.navy,10);}),poses:new Float32Array(rotorUnits.reduce((n,e)=>n+(e.type==='syrup'?2:1),0)*4),fill:fillRotorPoses,clock:()=>machineTime}
   ];
@@ -271,12 +280,12 @@ function frozenMotion(batches){
 function createEngine(){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,powerPreference:'high-performance'});if(!gl)throw Error('WebGL 2 no disponible');const shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};const vs=shader(gl.VERTEX_SHADER,`#version 300 es
 in vec3 p;in vec3 n;in vec3 c;in vec4 instancePose;uniform vec3 rightV,upV,camV;uniform vec2 halfV;uniform vec3 centerV;out vec3 color;out vec3 normal;out vec3 worldP;vec3 rotateY(vec3 v,float a){float cs=cos(a),sn=sin(a);return vec3(cs*v.x+sn*v.z,v.y,-sn*v.x+cs*v.z);}void main(){worldP=rotateY(p,instancePose.w)+instancePose.xyz;vec3 q=worldP-centerV;gl_Position=vec4(dot(q,rightV)/halfV.x,dot(q,upV)/halfV.y,-dot(q,camV)/60.,1.);normal=rotateY(n,instancePose.w);color=c;}`),fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 color;in vec3 normal;in vec3 worldP;uniform float themeDark;uniform float lightMode;uniform vec3 camV;out vec4 outColor;vec3 presetTint(float m){if(m<.5)return vec3(1.0);if(m<1.5)return vec3(1.08,.97,.87);return vec3(.82,.9,1.08);}vec3 presetKey(float m){if(m<.5)return normalize(vec3(-.55,1.,.65));if(m<1.5)return normalize(vec3(-.18,.82,.96));return normalize(vec3(-.72,.58,.28));}vec3 presetFill(float m){if(m<.5)return normalize(vec3(.48,.58,-.65));if(m<1.5)return normalize(vec3(.36,.46,-.8));return normalize(vec3(.25,.42,-.92));}float presetAmbient(float m){if(m<.5)return .56;if(m<1.5)return .48;return .42;}void main(){vec3 nrm=normalize(normal);vec3 key=presetKey(lightMode);vec3 fill=presetFill(lightMode);vec3 viewDir=normalize(camV);float diff=max(dot(nrm,key),0.0);float fillDiff=max(dot(nrm,fill),0.0);vec3 reflected=reflect(-key,nrm);float spec=pow(max(dot(reflected,viewDir),0.0),24.0);float rim=pow(1.0-max(dot(nrm,viewDir),0.0),2.0);float heightBoost=mix(.94,1.08,smoothstep(-.1,3.35,worldP.y));vec3 col=color*(presetAmbient(lightMode)+diff*.46+fillDiff*.14);col*=heightBoost;col*=mix(vec3(1.0),presetTint(lightMode),.18);col+=spec*mix(vec3(.08,.1,.11),vec3(.2,.17,.12),step(.5,lightMode));col+=rim*mix(vec3(.08,.11,.14),vec3(.14,.11,.1),step(.5,lightMode))*.32;if(themeDark>.5)col=mix(col,col*vec3(.78,.86,1.),.18);if(lightMode>1.5)col*=vec3(.88,.92,1.02);outColor=vec4(col,1.);}`);const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);const uniforms=Object.fromEntries(['rightV','upV','camV','halfV','centerV','themeDark','lightMode'].map(n=>[n,gl.getUniformLocation(prog,n)]));function buffer(data){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);for(const [i,n] of ['p','n','c'].entries()){const loc=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12);}return {vao,count:data.length/9};}const world=buffer(makeWorld()),network=buffer(makeNetwork());const instanceLoc=gl.getAttribLocation(prog,'instancePose');gl.vertexAttrib4f(instanceLoc,0,0,0,0);
-const batches=motionBatches().map(b=>{const model=buffer(b.geometry),buf=gl.createBuffer();gl.bindVertexArray(model.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,b.poses.byteLength,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(instanceLoc);gl.vertexAttribPointer(instanceLoc,4,gl.FLOAT,false,16,0);gl.vertexAttribDivisor(instanceLoc,1);return {...b,model,buf};});gl.enable(gl.DEPTH_TEST);let R,U,C,halfW,halfH,cssW,cssH,labelView='';function draw(buf){gl.bindVertexArray(buf.vao);gl.drawArrays(gl.TRIANGLES,0,buf.count);}function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}return {gl,project,render(){cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;const scale={low:.65,medium:1,high:1.25}[quality];const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);C=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];R=norm(cross([0,1,0],C));U=norm(cross(C,R));const a=cssW/cssH;halfH=Math.max(13.9,22.8/a)/zoom;halfW=halfH*a;gl.uniform3fv(uniforms.rightV,R);gl.uniform3fv(uniforms.upV,U);gl.uniform3fv(uniforms.camV,C);gl.uniform2f(uniforms.halfV,halfW,halfH);gl.uniform1f(uniforms.themeDark,dark?1:0);gl.uniform1f(uniforms.lightMode,({day:0,sunset:1,night:2}[lighting]??0));gl.uniform3fv(uniforms.centerV,center);draw(world);if(showNetwork)draw(network);for(const b of batches){if(!b.poses.length)continue;b.fill(b.clock(),b.poses);gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.poses);gl.bindVertexArray(b.model.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,b.model.count,b.poses.length/4);}const viewKey=[yaw,pitch,zoom,lighting,...center,cssW,cssH].join('/');if(viewKey!==labelView){labelView=viewKey;for(const unit of equipment){const label=labelMap.get(unit.key);const [x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}}},triangles:world.count/3,networkTriangles:network.count/3};}
+const batches=motionBatches().map(b=>{const model=buffer(b.geometry),buf=gl.createBuffer();gl.bindVertexArray(model.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,b.poses.byteLength,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(instanceLoc);gl.vertexAttribPointer(instanceLoc,4,gl.FLOAT,false,16,0);gl.vertexAttribDivisor(instanceLoc,1);return {...b,model,buf};});gl.enable(gl.DEPTH_TEST);let R,U,C,halfW,halfH,cssW,cssH,labelView='';function draw(buf){gl.bindVertexArray(buf.vao);gl.drawArrays(gl.TRIANGLES,0,buf.count);}function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}return {gl,project,render(){cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;const scale={low:.65,medium:1,high:1.25}[quality];const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);C=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];R=norm(cross([0,1,0],C));U=norm(cross(C,R));const a=cssW/cssH;halfH=Math.max(13.9,22.8/a)/zoom;halfW=halfH*a;gl.uniform3fv(uniforms.rightV,R);gl.uniform3fv(uniforms.upV,U);gl.uniform3fv(uniforms.camV,C);gl.uniform2f(uniforms.halfV,halfW,halfH);gl.uniform1f(uniforms.themeDark,dark?1:0);gl.uniform1f(uniforms.lightMode,({day:0,sunset:1,night:2}[lighting]??0));gl.uniform3fv(uniforms.centerV,center);draw(world);if(showNetwork)draw(network);for(const b of batches){if(!b.poses.length)continue;const count=b.name==='flow'?b.fill(b.clock(),b.poses):(b.fill(b.clock(),b.poses),b.poses.length/4);if(!count)continue;gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.poses);gl.bindVertexArray(b.model.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,b.model.count,count);}const viewKey=[yaw,pitch,zoom,lighting,...center,cssW,cssH].join('/');if(viewKey!==labelView){labelView=viewKey;for(const unit of equipment){const label=labelMap.get(unit.key);const [x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}}},triangles:world.count/3,networkTriangles:network.count/3};}
 // CPU rasterizer for an on-demand, non-animated fallback. Same model and camera;
 // deliberately capped resolution. No FPS claim or continuous animation in this mode.
 function createSoftwareEngine(){
   const backup=$('backup'),ctx=backup.getContext('2d',{alpha:true});if(!ctx)throw Error('Canvas 2D no disponible');
-  const original=makeWorld(),pipes=makeNetwork(),snapshot=frozenMotion(motionBatches()),base=new Float32Array(original.length+snapshot.length);base.set(original);base.set(snapshot,original.length);const combined=new Float32Array(base.length+pipes.length);combined.set(base);combined.set(pipes,base.length);let R,U,C,halfW,halfH,cssW,cssH;
+  const original=makeWorld(),pipes=makeNetwork(),snapshot=frozenMotion(motionBatches().filter(b=>b.name!=='flow')),base=new Float32Array(original.length+snapshot.length);base.set(original);base.set(snapshot,original.length);const combined=new Float32Array(base.length+pipes.length);combined.set(base);combined.set(pipes,base.length);let R,U,C,halfW,halfH,cssW,cssH;
   const lightSet=()=>lighting==='sunset'?{key:norm([-.18,.82,.96]),fill:norm([.36,.46,-.8]),ambient:.48,tint:[1.08,.97,.87]}:lighting==='night'?{key:norm([-.72,.58,.28]),fill:norm([.25,.42,-.92]),ambient:.42,tint:[.82,.9,1.08]}:{key:norm([-.55,1,.65]),fill:norm([.48,.58,-.65]),ambient:.56,tint:[1,1,1]};
   function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}
   return {software:true,project,triangles:base.length/27,networkTriangles:pipes.length/27,render(){
@@ -299,4 +308,42 @@ function createSoftwareEngine(){
 function fallback(){try{engine=createSoftwareEngine();$('backup').hidden=false;canvas.style.opacity='0';$('view-title').lastChild.textContent=' VISTA DE RESPALDO';$('fps').textContent='Estática · sin WebGL';$('pause').disabled=true;$('quality').disabled=true;$('motion-toggle').disabled=true;syncMotion();$('fallback').hidden=true;dirty=true;}catch(e){console.warn(e);engine=null;$('fallback').hidden=false;$('labels').hidden=true;$('fps').textContent='— FPS';}}
 try{engine=createEngine();canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback();});canvas.addEventListener('webglcontextrestored',()=>location.reload());}catch(e){console.warn(e);fallback();}
 new ResizeObserver(()=>dirty=true).observe(scene);let last=performance.now(),sample=last,frames=0;
-function frame(now){requestAnimationFrame(frame);if(!engine||document.hidden){last=now;sample=now;frames=0;return;}const dt=Math.min(.15,(now-last)/1000);last=now;if(!paused&&!engine.software){time+=dt;if(motionEnabled)machineTime+=dt;dirty=true;}if(dirty){engine.render();dirty=false;frames++;}if(now-sample>=700){$('fps').textContent=engine.software?'Estática · sin WebGL':paused?'Pausa':`${Math.round(frames*1000/(now-sample))} FPS`;sample=now;frames=0;}}requestAnimationFrame(frame);
+function frame(now){requestAnimationFrame(frame);if(!engine||document.hidden){last=now;sample=now;frames=0;return;}const dt=Math.min(.15,(now-last)/1000);last=now;if(!paused&&!engine.software){time+=dt;if(motionEnabled&&dataMode==='demo')machineTime+=dt;dirty=true;}if(dirty){engine.render();dirty=false;frames++;}if(now-sample>=700){$('fps').textContent=engine.software?'Estática · sin WebGL':paused?'Pausa':`${Math.round(frames*1000/(now-sample))} FPS`;sample=now;frames=0;}}requestAnimationFrame(frame);
+
+// DGO-3D06: same-origin, authenticated, read-only polling. Never replace failed real data with a demo.
+let requestController=null, pollTimer=0, generation=0, recoveredBinding='', humanAt=0, lastSuccessfulAt=0;
+const storageRead=key=>{for(const kind of ['localStorage','sessionStorage']){try{const v=window[kind].getItem(key);if(v)return v;}catch{}}return '';};
+for(const name of ['pointerdown','keydown','touchstart'])window.addEventListener(name,e=>{if(e.isTrusted)humanAt=Date.now();},{passive:true,capture:true});
+function setConnection(state,title,note){$('connection-status').textContent=title;$('connection-note').textContent=note;$('connection-status').parentElement.dataset.state=state;$('source-pill').dataset.state=state;}
+function clearLive(label='Sin datos'){liveReadings=new Map(equipment.map(e=>[e.key,emptyReading(label)]));lastSuccessfulAt=0;updateReadings();}
+function stopPolling(){generation++;clearTimeout(pollTimer);pollTimer=0;requestController?.abort();requestController=null;$('refresh-live').disabled=false;}
+function schedulePoll(ms=60000){clearTimeout(pollTimer);if(dataMode==='live'&&!document.hidden)pollTimer=setTimeout(pollLive,ms);}
+async function apiGet(path,signal){const h=sessionHeaders(location,storageRead,recoveredBinding,humanAt>0&&Date.now()-humanAt<30000);const r=await fetch('/api/v1'+path,{method:'GET',credentials:'same-origin',headers:h,cache:'no-store',redirect:'error',signal});if(!r.ok){const err=new Error('HTTP '+r.status);err.http=r.status;throw err;}return r.json();}
+async function pollLive(){
+ if(!canLive||dataMode!=='live'||document.hidden||requestController)return;
+ clearTimeout(pollTimer);const version=generation,controller=new AbortController();requestController=controller;const timeout=setTimeout(()=>controller.abort(),15000);$('refresh-live').disabled=true;
+ if(!lastSuccessfulAt)setConnection('loading','Consultando planta…','Esperando respuesta de Durango.');
+ let retry=true;
+ try{
+  if(!storageRead('arca_dgo_browser_session')&&!recoveredBinding){const session=await apiGet('/auth/me',controller.signal);if(version!==generation)return;if(typeof session?.browser_session==='string')recoveredBinding=session.browser_session;}
+  const payload=await apiGet('/water/dashboard/dashboard?include_history=false&include_energy_water=false',controller.signal);if(version!==generation||dataMode!=='live')return;
+  liveReadings=decodeSnapshot(payload,equipment);lastSuccessfulAt=Date.now();updateReadings();
+  const available=[...liveReadings.values()].filter(r=>r.flow!==null||r.total!==null).length;
+  setConnection(available?'ok':'error',available?'Conectado a planta':'Sin lecturas disponibles',available?`${available} de ${equipment.length} equipos con lectura · Consulta ${new Date(lastSuccessfulAt).toLocaleTimeString('es-MX',{timeZone:'America/Mexico_City'})}`:'La API respondió sin valores vigentes.');
+ }catch(err){
+  if(version!==generation||dataMode!=='live')return;
+  clearLive();
+  if(err.http===401||err.http===403){recoveredBinding='';retry=false;setConnection('error',err.http===401?'Sesión requerida':'Acceso no autorizado','Inicia sesión en el dashboard y pulsa Actualizar.');}
+  else{setConnection('error','Datos no disponibles','No fue posible consultar planta. Se reintentará en un minuto.');}
+ }finally{clearTimeout(timeout);if(version===generation&&requestController===controller){requestController=null;$('refresh-live').disabled=false;if(retry)schedulePoll();}}
+}
+function changeSource(mode){stopPolling();dataMode=mode==='live'&&canLive?'live':'demo';$('data-source').value=dataMode;recoveredBinding='';lastSuccessfulAt=0;liveReadings=new Map();$('source-label').textContent=dataMode==='live'?'Planta en vivo':'Simulación';$('refresh-live').hidden=dataMode!=='live';$('dashboard-link').hidden=!canLive;$('flow-legend').textContent=dataMode==='live'?'Flujo local medido':'Flujo local simulado';$('motion-note').textContent=dataMode==='live'?'Sin telemetría de marcha. La maquinaria permanece fija.':'Movimiento ilustrativo, independiente del caudal.';updateReadings();if(dataMode==='live'){setConnection('loading','Consultando planta…','Esperando respuesta de Durango.');pollLive();}else setConnection('demo','Modo de simulación','Lecturas de demostración.');}
+$('data-source').querySelector('option[value="live"]').disabled=!canLive;
+$('data-source').addEventListener('change',e=>changeSource(e.target.value));$('refresh-live').addEventListener('click',()=>pollLive());
+function invalidateSession(){if(dataMode!=='live')return;stopPolling();recoveredBinding='';clearLive();setConnection('error','Sesión requerida','Inicia sesión en el dashboard y pulsa Actualizar.');}
+window.addEventListener('storage',e=>{if(e.key==='arca_dgo_browser_session'||e.key===null){invalidateSession();}});
+try{const channel=new BroadcastChannel('arca-dgo-auth');channel.addEventListener('message',e=>{if(['session-cleared','session-updated'].includes(e.data?.type))invalidateSession();});}catch{}
+document.addEventListener('visibilitychange',()=>{if(dataMode!=='live')return;stopPolling();clearLive();if(!document.hidden)pollLive();});
+window.addEventListener('pagehide',()=>{stopPolling();if(dataMode==='live')clearLive();});window.addEventListener('pageshow',e=>{if(e.persisted&&dataMode==='live')pollLive();});
+window.addEventListener('offline',()=>{if(dataMode==='live'){stopPolling();clearLive();setConnection('error','Sin conexión','Esperando recuperar la conexión.');}});window.addEventListener('online',()=>{if(dataMode==='live')pollLive();});
+changeSource(dataMode);
