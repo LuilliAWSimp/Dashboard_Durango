@@ -1,35 +1,35 @@
-# DGO-3D03 — Materiales, iluminación y sombras conceptuales
+# DGO-3D04 — Red hidráulica conceptual y tuberías 3D
 
 ## Aplicación
 
-Sobre DGO-3D02, en la rama `diorama`, extraer el ZIP en la raíz de Dashboard_Durango y aceptar reemplazar los archivos incluidos. No eliminar `catalog.js` ni `build_portable.py` de 3D01. Abrir `experiments/durango-diorama/Abrir Diorama Durango.html` en Brave, Chrome o Edge con aceleración gráfica habilitada. Recargar si estaba abierto. No requiere npm, servidor, Internet, credenciales ni conexión a SQL Server. Para regenerar el HTML tras editar las fuentes: `python build_portable.py`. Alternativamente, dentro de esta carpeta: `python -m http.server 5188 --bind 127.0.0.1` y abrir `http://127.0.0.1:5188/index.html`.
+Aplicar sobre DGO-3D03, exclusivamente en la rama `diorama`, extrayendo el ZIP en la raíz de `Dashboard_Durango` y aceptando el reemplazo de los cinco archivos incluidos. Conservar `catalog.js` y `build_portable.py` de los incrementales anteriores. Abrir `experiments/durango-diorama/Abrir Diorama Durango.html` en Brave, Chrome o Edge con aceleración gráfica habilitada. No requiere instalar dependencias, iniciar el dashboard ni acceder a Internet, SQL Server o BOS.
 
-Commit: `DGO-3D03 - Materiales iluminacion y sombras conceptuales del diorama`
+Commit: `DGO-3D04 - Red hidraulica conceptual y tuberias 3D`
 
-## Cambios DGO-3D03
+Para regenerar el HTML autónomo tras editar los archivos fuente: `python build_portable.py` dentro de `experiments/durango-diorama`. Alternativamente, se puede ejecutar `python -m http.server 5188 --bind 127.0.0.1` desde esa carpeta y abrir `http://127.0.0.1:5188/index.html`.
 
-- Se añadieron sombras de contacto simuladas en pads y áreas de apoyo para mejorar la lectura de profundidad sin introducir transparencias costosas.
-- Nuevo control de **Iluminación** con tres perfiles conceptuales: Día, Tarde y Noche. Ajusta fondo, tono general y sombreado del modelo.
-- Shader WebGL mejorado con luz principal, luz de relleno, brillo especular suave, realce por altura y ribeteado sutil para reforzar materiales metálicos, cubiertas y gabinetes.
-- Respaldo 2D enriquecido con un sombreado aproximado equivalente para conservar mejor la separación visual cuando WebGL no está disponible.
-- Fondo escénico mejorado con ambiente por perfil de iluminación y mejor jerarquía visual de la maqueta.
-- Se conserva el modelado industrial de DGO-3D02, ahora con una presentación más cercana a una maqueta técnica pulida.
-- La geometría base se mantiene prácticamente igual; el cambio principal está en materiales, iluminación y percepción de volumen.
+## Cambios
 
-## Conservado de DGO-3D02
+- Capa independiente de tuberías 3D: dos colectores ilustrativos, diez derivaciones hacia las maquetas de medidores, un paso elevado sobre la vía de servicio, codos redondeados, manguitos y soportes metálicos con bases.
+- Botón **Red conceptual**, visible por defecto en esta demostración local. Permite mostrar u ocultar exclusivamente la capa nueva, también con el teclado. La leyenda de tuberías cambia con la visibilidad de la red. Se conserva el trazado local de cada equipo incluso si se oculta la red.
+- Tuberías en gris azulado, sin flechas, caudales asignados ni animaciones entre equipos. Los marcadores cian preexistentes siguen siendo únicamente indicadores locales de flujo simulado positivo. Ningún dato, selección, estado de sensor o cálculo depende de la red conceptual.
+- `conceptualRoutes()` y `networkLayout` separan los recorridos ilustrativos del catálogo. Los recorridos utilizan las coordenadas de las maquetas, no coordenadas físicas. No deben emplearse como modelo hidráulico operativo.
+- Se conservan cámara orbital, zoom, vista superior, enfoque, temas, iluminación Día/Tarde/Noche, etiquetas, pausa y perfiles de calidad gráfica. Se habilita el control de red también en el respaldo sin WebGL y se deshabilita el selector de calidad en ese modo porque no afecta su rasterización.
+- Geometría de tuberías agrupada en un buffer estático independiente: 7,128 triángulos, 769,824 bytes de atributos. Base 3D03: 29,012 triángulos; total con red visible: 36,140 (sin contar marcadores instanciados). En WebGL se añade una sola llamada de dibujo al mostrar la red; con los marcadores activos son tres llamadas según el código, dos si se oculta. No son mediciones reales de rendimiento GPU.
 
-- Catálogo de 2 pozos, 4 líneas, 3 lavadoras y Jarabes derivado de `frontend/src/config/plantCapabilities.ts`, sin cambiar identificadores ni valores simulados. Las dos lavadoras sin ID numérico conservan null. Cero real simulado y ausencia de datos permanecen distintos.
-- Los valores mostrados son sintéticos, no operativos. Solo se animan marcadores locales donde hay flujo simulado positivo. Sin conexiones hidráulicas inferidas ni cálculo de balance. Los detalles, cantidades de tanques, recorridos, posiciones y tipos de maquinaria son ilustrativos, no un levantamiento de la planta real.
-- Motor WebGL 2 sin dependencias, cámara orbital, vista superior, selección, pausa, temas claro/oscuro, perfiles de resolución y respaldo estático bajo demanda si WebGL 2 no está disponible.
-- Dashboard, backend, autenticación, base de datos, SCADA y archivos de producción intactos. No fusionar ni desplegar la rama experimental todavía.
+## Criterio físico protegido
 
-## Validación
+El proyecto original (`frontend/src/config/plantCapabilities.ts`, `docs/incrementales/CAMBIOS_HOMOLOGACION_DURANGO_19_BALANCE_CONTRATO_PROTEGIDO.md` y `CAMBIOS_HOMOLOGACION_DURANGO_41_BALANCE_CONCESION.md`) conserva `balance = pending_physical_validation`. No están confirmados la fuente base, el alcance compartido de los pozos, medidores en serie, reúso, entradas paralelas ni consumos finales aditivos. La unión gráfica de las zonas de esta versión es un ejemplo hipotético expresamente identificado como tal en pantalla; no confirma ninguna de esas relaciones. No se calcula balance, diferencia, pérdidas ni eficiencia.
 
-- Sintaxis de los módulos y regeneración del HTML autónomo.
-- Verificación de cantidad de geometría y valores finitos mediante Node.js.
-- Playwright/Chromium: 10 equipos y etiquetas, selección de Línea 4 (0.00 / Sin flujo), Lavadora Vidrio (— / Sin datos), cambio de tema, enfoque de Jarabes y Pozo 1, mostrar/ocultar etiquetas, restablecer, vista superior y viewport móvil de 390 px sin desbordamiento horizontal. Sin errores JavaScript de página en las pruebas realizadas. Inspección de capturas en claro, oscuro, general, acercamientos y móvil.
-- Limitación: Chromium del entorno sigue sin exponer WebGL 2, incluso solicitando SwiftShader. Las capturas son del respaldo rasterizado por CPU, no del render acelerado. Pendiente comprobar instancing, shaders, animación y FPS reales en Brave del usuario. DGO-3D01 fue observado a 28 FPS en calidad alta en la captura del usuario; no es un benchmark reproducido aquí.
+Los 10 equipos y sus identificadores y valores sintéticos permanecen iguales: 2 pozos, 4 líneas, 3 lavadoras y Jarabes. Las dos lavadoras sin identificador numérico conservan `null`. Cero y ausencia de datos siguen siendo diferentes. No se modifica ningún archivo del dashboard, backend, base de datos, SCADA, fórmulas, autenticación ni producción. No fusionar ni desplegar la rama experimental.
+
+## Validación realizada
+
+- `node --check app.js` correcto; HTML portátil regenerado desde fuentes; catálogo y generador de HTML sin cambios respecto a DGO-3D02.
+- Geometría: atributos finitos, conteo de triángulos, 10 derivaciones únicas con origen en los extremos de los medidores ilustrativos y final sobre su colector; dos colectores y paso elevado.
+- Playwright/Chromium con el contenido exacto del HTML portátil: visibilidad de la capa y su leyenda, cambio verificable del lienzo al ocultar la red y restauración al mostrarla con teclado; selección de Línea 4 (0.00 / Sin flujo), Lavadora Vidrio (— / Sin datos) y Jarabes; enfoque, vista superior, restablecer, etiquetas, tema oscuro, iluminación nocturna y ausencia de desbordamiento horizontal a 390 × 844 y 844 × 390. Sin errores JavaScript de página en estas pruebas. Capturas inspeccionadas.
+- Limitación: este Chromium no expone WebGL 2 incluso con SwiftShader solicitado y bloquea la navegación file://. Se verificó el contenido autónomo cargándolo en el navegador de pruebas, no el renderizado acelerado. La prueba de apertura local, sombreado GPU, animación y FPS reales queda para Brave/Chrome/Edge del usuario.
 
 ## Siguiente paso
 
-DGO-3D04: incorporar topología hidráulica conceptual, tuberías entre zonas y primeras conexiones visuales entre procesos. Seguir sin inferir plano real ni balance operativo.
+DGO-3D05: animaciones locales de equipos y medidores, con comportamientos diferenciados entre flujo positivo, cero y ausencia de datos. No animar tuberías interequipos ni inferir estados de maquinaria a partir de un caudal hasta contar con señales y topología verificadas.

@@ -2,7 +2,7 @@ import { equipment, status, statusText, fmt } from './catalog.js';
 const $=id=>document.getElementById(id), canvas=$('gl'), scene=$('scene');
 const groups=[...new Set(equipment.map(e=>e.group))], labelMap=new Map(), itemMap=new Map();
 const classes={active:'flow',off:'zero',none:'missing'};
-let selected=equipment[0], quality='medium', lighting='day', paused=matchMedia('(prefers-reduced-motion: reduce)').matches, dark=false;
+let selected=equipment[0], quality='medium', lighting='day', showNetwork=true, paused=matchMedia('(prefers-reduced-motion: reduce)').matches, dark=false;
 let yaw=.34, pitch=.72, zoom=1, center=[0,.45,0], dirty=true, time=0, engine=null;
 function syncLighting(){scene.dataset.light=lighting;document.body.dataset.light=lighting;}syncLighting();
 function select(e){selected=e;$('name').textContent=e.name;$('group').textContent=e.group;$('status').textContent=statusText(e);$('status').className='state '+status(e);$('flow').textContent=fmt(e.demo[0]);$('total').textContent=fmt(e.demo[1]);for(const item of equipment){const yes=String(item===e);itemMap.get(item.key)?.setAttribute('aria-pressed',yes);labelMap.get(item.key)?.setAttribute('aria-pressed',yes);}dirty=true;}
@@ -13,6 +13,14 @@ function change(fn){fn();dirty=true;}
 $('theme').onclick=()=>change(()=>{dark=!dark;document.body.classList.toggle('dark',dark);$('theme').textContent=dark?'Modo claro':'Modo oscuro';});
 $('quality').onchange=e=>change(()=>quality=e.target.value);
 $('lighting').onchange=e=>change(()=>{lighting=e.target.value;syncLighting();});
+// A separate, hypothetical network layer, never part of operational data.
+function syncNetwork(){
+  $('network-toggle').setAttribute('aria-pressed',String(showNetwork));
+  $('network-state').textContent=showNetwork?'Visible':'Oculta';
+  $('network-legend').hidden=!showNetwork;
+}
+$('network-toggle').onclick=()=>change(()=>{showNetwork=!showNetwork;syncNetwork();});
+syncNetwork();
 function pause(){paused=!paused;syncPause();dirty=true;}function syncPause(){$('pause').textContent=paused?'Reanudar':'Pausar';$('pause').setAttribute('aria-pressed',String(paused));}syncPause();$('pause').onclick=pause;
 $('reset').onclick=()=>change(()=>{yaw=.34;pitch=.72;zoom=1;center=[0,.45,0];});$('top').onclick=()=>change(()=>{yaw=0;pitch=1.49;zoom=1;center=[0,.45,0];});
 $('focus').onclick=()=>change(()=>{center=[selected.x,1.1,selected.z];zoom=4.2;});
@@ -22,7 +30,7 @@ canvas.addEventListener('keydown',e=>{const actions={ArrowLeft:()=>yaw-=.15,Arro
 let drag=null;canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};});canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);change(()=>{yaw-=dx*.006;pitch=clamp(pitch+dy*.005,.25,1.52);});});canvas.addEventListener('pointerup',e=>{if(drag&&drag.id===e.pointerId&&drag.moved<5&&engine){const r=canvas.getBoundingClientRect();let best=null,dist=Infinity;for(const item of equipment){const [x,y]=engine.project([item.x,1.1,item.z]);const d=Math.hypot(x-(e.clientX-r.left),y-(e.clientY-r.top));if(d<dist){best=item;dist=d;}}if(best&&dist<55)select(best);}drag=null;});canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();change(()=>zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.65,5));},{passive:false});
 const vadd=(a,b)=>a.map((x,i)=>x+b[i]), vsub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,k)=>a.map(x=>x*k), dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm=a=>mul(a,1/(Math.hypot(...a)||1));
 const rgb=h=>[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];
-// DGO-3D02: procedural industrial exhibit; NOT a physical site plan.
+// DGO-3D04: procedural industrial exhibit; NOT a physical site plan.
 const col={base:'384a53',floor:'c4c3b9',edge:'a6aba8',concrete:'dbddd5',metal:'8b9da2',steel:'becacd',dark:'344d59',navy:'315b75',blue:'438cab',teal:'80a5a7',roof:'647680',white:'f2f1e8',glass:'597e88',yellow:'e4b54d',green:'7d9274',road:'69757a',red:'a94a40',rubber:'38454b',shadow:'9ea29a',shadowDeep:'878b84'};
 let mesh=[];
 function tri(a,b,c,color,normals=null){const n=norm(cross(vsub(b,a),vsub(c,a))),co=rgb(color);[a,b,c].forEach((p,i)=>mesh.push(...p,...(normals?normals[i]:n),...co));}
@@ -93,17 +101,130 @@ function site(){slab(36.6,22.8,-.93,-.13,.76,col.base);slab(36.6,22.8,-.13,-.025
 }
 const labelHeight=e=>({well:2.9,line:2.74,washer:2.55,syrup:3.5})[e.type];
 function makeWorld(){mesh=[];site();for(const e of equipment)({well,line,washer,syrup})[e.type](e);return new Float32Array(mesh);}
+
+// DGO-3D04: schematic sample only. No hydraulic direction, sensor association,
+// measured flows, balance, physical elevation or topology is inferred here.
+// The routes are kept apart from makeWorld() so the user can disable them.
+const networkStyle={body:'71818b',joint:'aeb8bb',support:'485861',base:'b0b3a9'};
+const networkLayout=Object.freeze({northZ:-2.24,southZ:8.13,headerY:.62,bridgeX:16.63,bridgeY:2.93});
+function roundedPath(points,radius=.21){
+  const out=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+    const a=points[i-1],b=points[i],c=points[i+1];
+    const lenA=Math.hypot(...vsub(a,b)),lenC=Math.hypot(...vsub(c,b));
+    const incoming=norm(vsub(b,a)),outgoing=norm(vsub(c,b));
+    if(lenA<1e-5||lenC<1e-5||dot(incoming,outgoing)>.999){out.push(b);continue;}
+    const d=Math.min(radius,lenA*.36,lenC*.36);
+    const start=vsub(b,mul(incoming,d)),end=vadd(b,mul(outgoing,d));
+    out.push(start);
+    for(let j=1;j<=5;j++){
+      const t=j/5,k=1-t;
+      out.push(vadd(vadd(mul(start,k*k),mul(b,2*k*t)),mul(end,t*t)));
+    }
+  }
+  out.push(points.at(-1));
+  return out.filter((p,i)=>i===0||Math.hypot(...vsub(p,out[i-1]))>1e-5);
+}
+// Continuous tubes with smooth normals and rounded bends. Parallel transport
+// avoids twisting the section when a pipe changes from horizontal to vertical.
+function networkTube(points,r,color=networkStyle.body,bend=.23,steps=12){
+  const path=roundedPath(points,bend);let u=null;
+  const rings=path.map((p,i)=>{
+    const t=norm(vsub(path[Math.min(i+1,path.length-1)],path[Math.max(i-1,0)]));
+    const projected=u&&vsub(u,mul(t,dot(u,t)));
+    u=projected&&Math.hypot(...projected)>.001?norm(projected):norm(cross(t,Math.abs(t[1])>.95?[1,0,0]:[0,1,0]));
+    const v=norm(cross(t,u));
+    const normals=Array.from({length:steps},(_,j)=>vadd(mul(u,Math.cos(j*2*Math.PI/steps)),mul(v,Math.sin(j*2*Math.PI/steps))));
+    return {p,t,normals,vertices:normals.map(n=>vadd(p,mul(n,r)))};
+  });
+  for(let i=1;i<rings.length;i++){
+    const a=rings[i-1],b=rings[i];
+    for(let j=0;j<steps;j++){
+      const k=(j+1)%steps;
+      quad(a.vertices[j],a.vertices[k],b.vertices[k],b.vertices[j],color,[a.normals[j],a.normals[k],b.normals[k],b.normals[j]]);
+    }
+  }
+  const a=rings[0],b=rings.at(-1);
+  for(let j=0;j<steps;j++){
+    const k=(j+1)%steps,na=mul(a.t,-1),nb=b.t;
+    tri(a.p,a.vertices[k],a.vertices[j],color,[na,na,na]);
+    tri(b.p,b.vertices[j],b.vertices[k],color,[nb,nb,nb]);
+  }
+}
+function coupling(p,axis,r=.19,len=.10){
+  const t=norm(axis);cyl(vsub(p,mul(t,len/2)),vadd(p,mul(t,len/2)),r,r,networkStyle.joint,12);
+}
+function headerSupport(x,z,y,r){
+  const low=Math.max(.14,y-r-.07);
+  box(x,.055,z,.38,.16,.45,networkStyle.base);
+  box(x,(.135+low)/2,z,.075,Math.max(.02,low-.135),.26,networkStyle.support);
+  box(x,low+.025,z,.20,.05,.44,networkStyle.support);
+  coupling([x,y,z],[1,0,0],r+.025,.065);
+}
+function bridgeSupport(x,z,y){
+  for(const dx of [-.35,.35]){
+    box(x+dx,.065,z,.31,.17,.34,networkStyle.base);
+    box(x+dx,(y+.12)/2,z,.10,y-.12,.11,networkStyle.support);
+  }
+  box(x,y-.14,z,.91,.13,.19,networkStyle.support);
+  box(x,y-.42,z,.91,.08,.10,networkStyle.support);
+  for(const dx of [-.35,.35])box(x+dx,.64,z,.14,.20,.15,col.yellow);
+}
+function conceptualRoutes(){
+  const {northZ,southZ,headerY,bridgeX,bridgeY}=networkLayout;
+  const branch=e=>{
+    const x=e.x+1.5,z=e.z+1.25,endX=x+.34,endZ=e.z<0?northZ:southZ;
+    // All local outlet locations are coordinates of the existing DEMO model.
+    return {key:e.key,points:[[x,.45,z],[endX,.45,z],[endX,headerY,z],[endX,headerY,endZ]]};
+  };
+  const branches=equipment.map(branch);
+  const north=branches.filter(b=>b.points.at(-1)[2]===northZ);
+  const south=branches.filter(b=>b.points.at(-1)[2]===southZ);
+  const minX=bs=>Math.min(...bs.map(b=>b.points.at(-1)[0]))-.32;
+  return {
+    branches,
+    headers:[[[minX(north),headerY,northZ],[bridgeX,headerY,northZ]],[[minX(south),headerY,southZ],[bridgeX,headerY,southZ]]],
+    bridge:[[bridgeX,headerY,northZ],[bridgeX,headerY,-1.74],[bridgeX,bridgeY,-1.74],[bridgeX,bridgeY,1.74],[bridgeX,headerY,1.74],[bridgeX,headerY,southZ]]
+  };
+}
+function makeNetwork(){
+  mesh=[];
+  const {northZ,southZ,headerY,bridgeX,bridgeY}=networkLayout, routes=conceptualRoutes();
+  for(const pts of routes.headers){
+    networkTube(pts,.155,networkStyle.body,.28,14);
+    coupling(pts[0],[1,0,0],.193,.095);
+    for(let x=pts[0][0]+.85;x<bridgeX-.55;x+=3.3)headerSupport(x,pts[0][2],headerY,.155);
+  }
+  networkTube(routes.bridge,.155,networkStyle.body,.26,14);
+  for(const z of [-1.74,1.74])bridgeSupport(bridgeX,z,bridgeY);
+  for(const z of [3.1,5.5,7.3]){
+    box(bridgeX,.055,z,.48,.16,.34,networkStyle.base);
+    box(bridgeX,.26,z,.27,.27,.10,networkStyle.support);
+    box(bridgeX,.43,z,.44,.06,.18,networkStyle.support);
+    coupling([bridgeX,headerY,z],[0,0,1],.18,.07);
+  }
+  for(const b of routes.branches){
+    networkTube(b.points,.106,networkStyle.body,.15,12);
+    const end=b.points.at(-1),start=b.points[0];
+    coupling([start[0]+.05,start[1],start[2]],[1,0,0],.147,.085);
+    // Junction sleeves share the schematic header, no measured values or arrows.
+    coupling(end,[1,0,0],.183,.19);
+  }
+  return new Float32Array(mesh);
+}
+
 function createEngine(){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,powerPreference:'high-performance'});if(!gl)throw Error('WebGL 2 no disponible');const shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};const vs=shader(gl.VERTEX_SHADER,`#version 300 es
 in vec3 p;in vec3 n;in vec3 c;in vec3 instanceOffset;uniform vec3 rightV,upV,camV;uniform vec2 halfV;uniform vec3 centerV;out vec3 color;out vec3 normal;out vec3 worldP;void main(){worldP=p+instanceOffset;vec3 q=worldP-centerV;gl_Position=vec4(dot(q,rightV)/halfV.x,dot(q,upV)/halfV.y,-dot(q,camV)/60.,1.);normal=n;color=c;}`),fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 color;in vec3 normal;in vec3 worldP;uniform float themeDark;uniform float lightMode;uniform vec3 camV;out vec4 outColor;vec3 presetTint(float m){if(m<.5)return vec3(1.0);if(m<1.5)return vec3(1.08,.97,.87);return vec3(.82,.9,1.08);}vec3 presetKey(float m){if(m<.5)return normalize(vec3(-.55,1.,.65));if(m<1.5)return normalize(vec3(-.18,.82,.96));return normalize(vec3(-.72,.58,.28));}vec3 presetFill(float m){if(m<.5)return normalize(vec3(.48,.58,-.65));if(m<1.5)return normalize(vec3(.36,.46,-.8));return normalize(vec3(.25,.42,-.92));}float presetAmbient(float m){if(m<.5)return .56;if(m<1.5)return .48;return .42;}void main(){vec3 nrm=normalize(normal);vec3 key=presetKey(lightMode);vec3 fill=presetFill(lightMode);vec3 viewDir=normalize(camV);float diff=max(dot(nrm,key),0.0);float fillDiff=max(dot(nrm,fill),0.0);vec3 reflected=reflect(-key,nrm);float spec=pow(max(dot(reflected,viewDir),0.0),24.0);float rim=pow(1.0-max(dot(nrm,viewDir),0.0),2.0);float heightBoost=mix(.94,1.08,smoothstep(-.1,3.35,worldP.y));vec3 col=color*(presetAmbient(lightMode)+diff*.46+fillDiff*.14);col*=heightBoost;col*=mix(vec3(1.0),presetTint(lightMode),.18);col+=spec*mix(vec3(.08,.1,.11),vec3(.2,.17,.12),step(.5,lightMode));col+=rim*mix(vec3(.08,.11,.14),vec3(.14,.11,.1),step(.5,lightMode))*.32;if(themeDark>.5)col=mix(col,col*vec3(.78,.86,1.),.18);if(lightMode>1.5)col*=vec3(.88,.92,1.02);outColor=vec4(col,1.);}`);const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);const uniforms=Object.fromEntries(['rightV','upV','camV','halfV','centerV','themeDark','lightMode'].map(n=>[n,gl.getUniformLocation(prog,n)]));function buffer(data){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);for(const [i,n] of ['p','n','c'].entries()){const loc=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12);}return {vao,count:data.length/9};}const world=buffer(makeWorld());mesh=[];box(0,0,0,.18,.13,.18,'10c8e8');const marker=buffer(new Float32Array(mesh));const active=equipment.filter(e=>status(e)==='active'),instances=new Float32Array(active.length*3*3),instanceBuf=gl.createBuffer();gl.bindVertexArray(marker.vao);gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuf);gl.bufferData(gl.ARRAY_BUFFER,instances.byteLength,gl.DYNAMIC_DRAW);const instanceLoc=gl.getAttribLocation(prog,'instanceOffset');gl.enableVertexAttribArray(instanceLoc);gl.vertexAttribPointer(instanceLoc,3,gl.FLOAT,false,12,0);gl.vertexAttribDivisor(instanceLoc,1);gl.enable(gl.DEPTH_TEST);let R,U,C,halfW,halfH,cssW,cssH,labelView='';function draw(buf){gl.bindVertexArray(buf.vao);gl.drawArrays(gl.TRIANGLES,0,buf.count);}function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}return {gl,project,render(){cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;const scale={low:.65,medium:1,high:1.25}[quality];const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);C=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];R=norm(cross([0,1,0],C));U=norm(cross(C,R));const a=cssW/cssH;halfH=Math.max(13.9,22.8/a)/zoom;halfW=halfH*a;gl.uniform3fv(uniforms.rightV,R);gl.uniform3fv(uniforms.upV,U);gl.uniform3fv(uniforms.camV,C);gl.uniform2f(uniforms.halfV,halfW,halfH);gl.uniform1f(uniforms.themeDark,dark?1:0);gl.uniform1f(uniforms.lightMode,({day:0,sunset:1,night:2}[lighting]??0));gl.uniform3fv(uniforms.centerV,center);draw(world);let k=0;for(const unit of active){for(let i=0;i<3;i++){const p=((time*.8+i/3)%1);instances[k++]=unit.x-.65+p*1.55;instances[k++]=.91;instances[k++]=unit.z+1.25;}}if(instances.length){gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances);gl.bindVertexArray(marker.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,marker.count,instances.length/3);}const viewKey=[yaw,pitch,zoom,lighting,...center,cssW,cssH].join('/');if(viewKey!==labelView){labelView=viewKey;for(const unit of equipment){const label=labelMap.get(unit.key);const [x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}}},triangles:world.count/3};}
+precision highp float;in vec3 color;in vec3 normal;in vec3 worldP;uniform float themeDark;uniform float lightMode;uniform vec3 camV;out vec4 outColor;vec3 presetTint(float m){if(m<.5)return vec3(1.0);if(m<1.5)return vec3(1.08,.97,.87);return vec3(.82,.9,1.08);}vec3 presetKey(float m){if(m<.5)return normalize(vec3(-.55,1.,.65));if(m<1.5)return normalize(vec3(-.18,.82,.96));return normalize(vec3(-.72,.58,.28));}vec3 presetFill(float m){if(m<.5)return normalize(vec3(.48,.58,-.65));if(m<1.5)return normalize(vec3(.36,.46,-.8));return normalize(vec3(.25,.42,-.92));}float presetAmbient(float m){if(m<.5)return .56;if(m<1.5)return .48;return .42;}void main(){vec3 nrm=normalize(normal);vec3 key=presetKey(lightMode);vec3 fill=presetFill(lightMode);vec3 viewDir=normalize(camV);float diff=max(dot(nrm,key),0.0);float fillDiff=max(dot(nrm,fill),0.0);vec3 reflected=reflect(-key,nrm);float spec=pow(max(dot(reflected,viewDir),0.0),24.0);float rim=pow(1.0-max(dot(nrm,viewDir),0.0),2.0);float heightBoost=mix(.94,1.08,smoothstep(-.1,3.35,worldP.y));vec3 col=color*(presetAmbient(lightMode)+diff*.46+fillDiff*.14);col*=heightBoost;col*=mix(vec3(1.0),presetTint(lightMode),.18);col+=spec*mix(vec3(.08,.1,.11),vec3(.2,.17,.12),step(.5,lightMode));col+=rim*mix(vec3(.08,.11,.14),vec3(.14,.11,.1),step(.5,lightMode))*.32;if(themeDark>.5)col=mix(col,col*vec3(.78,.86,1.),.18);if(lightMode>1.5)col*=vec3(.88,.92,1.02);outColor=vec4(col,1.);}`);const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);const uniforms=Object.fromEntries(['rightV','upV','camV','halfV','centerV','themeDark','lightMode'].map(n=>[n,gl.getUniformLocation(prog,n)]));function buffer(data){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);for(const [i,n] of ['p','n','c'].entries()){const loc=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12);}return {vao,count:data.length/9};}const world=buffer(makeWorld()),network=buffer(makeNetwork());mesh=[];box(0,0,0,.18,.13,.18,'10c8e8');const marker=buffer(new Float32Array(mesh));const active=equipment.filter(e=>status(e)==='active'),instances=new Float32Array(active.length*3*3),instanceBuf=gl.createBuffer();gl.bindVertexArray(marker.vao);gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuf);gl.bufferData(gl.ARRAY_BUFFER,instances.byteLength,gl.DYNAMIC_DRAW);const instanceLoc=gl.getAttribLocation(prog,'instanceOffset');gl.enableVertexAttribArray(instanceLoc);gl.vertexAttribPointer(instanceLoc,3,gl.FLOAT,false,12,0);gl.vertexAttribDivisor(instanceLoc,1);gl.enable(gl.DEPTH_TEST);let R,U,C,halfW,halfH,cssW,cssH,labelView='';function draw(buf){gl.bindVertexArray(buf.vao);gl.drawArrays(gl.TRIANGLES,0,buf.count);}function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}return {gl,project,render(){cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;const scale={low:.65,medium:1,high:1.25}[quality];const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);C=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];R=norm(cross([0,1,0],C));U=norm(cross(C,R));const a=cssW/cssH;halfH=Math.max(13.9,22.8/a)/zoom;halfW=halfH*a;gl.uniform3fv(uniforms.rightV,R);gl.uniform3fv(uniforms.upV,U);gl.uniform3fv(uniforms.camV,C);gl.uniform2f(uniforms.halfV,halfW,halfH);gl.uniform1f(uniforms.themeDark,dark?1:0);gl.uniform1f(uniforms.lightMode,({day:0,sunset:1,night:2}[lighting]??0));gl.uniform3fv(uniforms.centerV,center);draw(world);if(showNetwork)draw(network);let k=0;for(const unit of active){for(let i=0;i<3;i++){const p=((time*.8+i/3)%1);instances[k++]=unit.x-.65+p*1.55;instances[k++]=.91;instances[k++]=unit.z+1.25;}}if(instances.length){gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances);gl.bindVertexArray(marker.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,marker.count,instances.length/3);}const viewKey=[yaw,pitch,zoom,lighting,...center,cssW,cssH].join('/');if(viewKey!==labelView){labelView=viewKey;for(const unit of equipment){const label=labelMap.get(unit.key);const [x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}}},triangles:world.count/3,networkTriangles:network.count/3};}
 // CPU rasterizer for an on-demand, non-animated fallback. Same model and camera;
 // deliberately capped resolution. No FPS claim or continuous animation in this mode.
 function createSoftwareEngine(){
   const backup=$('backup'),ctx=backup.getContext('2d',{alpha:true});if(!ctx)throw Error('Canvas 2D no disponible');
-  const data=makeWorld();let R,U,C,halfW,halfH,cssW,cssH;
+  const base=makeWorld(),pipes=makeNetwork(),combined=new Float32Array(base.length+pipes.length);combined.set(base);combined.set(pipes,base.length);let R,U,C,halfW,halfH,cssW,cssH;
   const lightSet=()=>lighting==='sunset'?{key:norm([-.18,.82,.96]),fill:norm([.36,.46,-.8]),ambient:.48,tint:[1.08,.97,.87]}:lighting==='night'?{key:norm([-.72,.58,.28]),fill:norm([.25,.42,-.92]),ambient:.42,tint:[.82,.9,1.08]}:{key:norm([-.55,1,.65]),fill:norm([.48,.58,-.65]),ambient:.56,tint:[1,1,1]};
   function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}
-  return {software:true,project,triangles:data.length/27,render(){
+  return {software:true,project,triangles:base.length/27,networkTriangles:pipes.length/27,render(){
+    const data=showNetwork?combined:base;
     cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;
     const scale=Math.min(1,900/cssW,620/cssH),w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale));backup.width=w;backup.height=h;
     C=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];R=norm(cross([0,1,0],C));U=norm(cross(C,R));halfH=Math.max(13.9,22.8/(cssW/cssH))/zoom;halfW=halfH*cssW/cssH;
@@ -119,7 +240,7 @@ function createSoftwareEngine(){
     for(const unit of equipment){const label=labelMap.get(unit.key);const [x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}
   }};
 }
-function fallback(){try{engine=createSoftwareEngine();$('backup').hidden=false;canvas.style.opacity='0';$('view-title').lastChild.textContent=' VISTA DE RESPALDO';$('fps').textContent='Estática · sin WebGL';$('pause').disabled=true;$('fallback').hidden=true;dirty=true;}catch(e){console.warn(e);engine=null;$('fallback').hidden=false;$('labels').hidden=true;$('fps').textContent='— FPS';}}
+function fallback(){try{engine=createSoftwareEngine();$('backup').hidden=false;canvas.style.opacity='0';$('view-title').lastChild.textContent=' VISTA DE RESPALDO';$('fps').textContent='Estática · sin WebGL';$('pause').disabled=true;$('quality').disabled=true;$('fallback').hidden=true;dirty=true;}catch(e){console.warn(e);engine=null;$('fallback').hidden=false;$('labels').hidden=true;$('fps').textContent='— FPS';}}
 try{engine=createEngine();canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback();});canvas.addEventListener('webglcontextrestored',()=>location.reload());}catch(e){console.warn(e);fallback();}
 new ResizeObserver(()=>dirty=true).observe(scene);let last=performance.now(),sample=last,frames=0;
 function frame(now){requestAnimationFrame(frame);if(!engine||document.hidden){last=now;sample=now;frames=0;return;}const dt=Math.min(.15,(now-last)/1000);last=now;if(!paused&&!engine.software){time+=dt;dirty=true;}if(dirty){engine.render();dirty=false;frames++;}if(now-sample>=700){$('fps').textContent=engine.software?'Estática · sin WebGL':paused?'Pausa':`${Math.round(frames*1000/(now-sample))} FPS`;sample=now;frames=0;}}requestAnimationFrame(frame);

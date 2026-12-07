@@ -10,3 +10,13 @@ canvas{width:100%;height:100%;position:absolute;inset:0;display:block;cursor:gra
 /* DGO-3D03: inspection controls, scene lighting and richer backdrop. */
 #labels.labels-hidden{display:none}.focus-button{width:100%;margin-top:10px;font-size:13px;color:var(--accent);background:var(--soft);min-height:40px}.view-tools button[aria-pressed=true]{background:var(--soft);color:var(--accent)}
 @media(max-width:760px){.focus-button,.view-tools button,.controls button{min-height:44px}}
+
+/* DGO-3D04: separate, reversible schematic network view. */
+.network-bar{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--border);background:var(--panel);flex:none;flex-wrap:wrap}
+.network-toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;min-height:36px;white-space:nowrap}
+.network-toggle[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:var(--accent)}
+.network-state{font-size:11px;font-weight:400;color:var(--muted);padding-left:8px;border-left:1px solid var(--border)}
+#network-note{font-size:12px;color:var(--muted);line-height:1.4}
+.legend .pipe-swatch{background:#788894;width:15px;height:5px;border-radius:2px;box-shadow:inset 0 1px #b1bac0}
+#network-legend[hidden]{display:none}
+@media(max-width:760px){.network-bar{padding:8px 10px;gap:5px 10px}.network-toggle{min-height:44px}#network-note{font-size:12px}}
