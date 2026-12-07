@@ -1,8 +1,21 @@
+# DGO-3D08B — Limpieza ejecutiva de interfaz
+
+Aplicar sobre DGO-3D08 en la rama `diorama`. Commit: `DGO-3D08B - Limpieza ejecutiva de interfaz del diorama`.
+
+- Título compacto, sin subtítulos ni recuentos repetidos. Una sola franja de cuatro KPIs: agua bombeada, caudal de pozos, volumen de líneas y equipos con lectura. No se crea un consumo total aditivo sin validar la topología.
+- Paneles laterales sin tarjetas anidadas, controles secundarios en Ajustes, maquinaria demo oculta en modo real, lista de equipos compacta y ranking de volumen plegable. Se conservan los datos y controles, incluido el acceso al login, las advertencias de red conceptual y el histórico.
+- Distribución de agua: anillos independientes en vivo y dona de demostración, sin cambiar fórmulas ni API. El cero real, datos ausentes, parciales y fechas permanecen diferenciados. No modifica el motor 3D, el backend ni el dashboard de producción.
+- Publicación: reemplazar solo `frontend/public/diorama/index.html` en planta. Regenerar HTML con `python build_portable.py`. La versión local sigue siendo `Abrir Diorama Durango.html`.
+
+- Validación DGO-3D08B: las 11 pruebas Node existentes pasan. Chromium con HTML inyectado verifica cuatro KPIs, diez equipos, controles de Ajustes, cierre por Escape, red, ranking desplegable, histórico de volumen, tema claro/oscuro y pantalla de 390 px y 1366 px sin desbordamiento horizontal; API de prueba verifica sesión requerida, recuperación manual y volúmenes en vivo con tres anillos independientes. La navegación directa está bloqueada en este entorno y no se ha verificado WebGL acelerado ni la sesión real de planta. El panel de equipos conserva desplazamiento interno si no caben los diez elementos.
+
+## Referencia anterior (DGO-3D08 y anteriores)
+
 # DGO-3D08 — Vista operativa, KPIs y distribución de agua
 
 ## Aplicación local y Git
 
-Aplicar sobre DGO-3D07, en la rama `diorama`. Extraer el ZIP en la raíz de Dashboard_Durango y aceptar los reemplazos. Commit: `DGO-3D08 - Rediseño operativo KPIs y distribucion de agua`.
+Para la versión anterior DGO-3D08 se aplicaba sobre DGO-3D07. Extraer el ZIP en la raíz de Dashboard_Durango y aceptar los reemplazos. Commit: `DGO-3D08 - Rediseño operativo KPIs y distribucion de agua`.
 
 Para publicar en planta sustituir únicamente `frontend/public/diorama/index.html`, igual que DGO-3D07. Se mantiene el dashboard estable y su autenticación. Abrir `https://durango.dashboardrsrc.com.mx/diorama/index.html` y actualizar con Ctrl+Shift+R. La simulación local sigue disponible en `experiments/durango-diorama/Abrir Diorama Durango.html`. Regenerar ambos HTML con `python build_portable.py`. Pruebas: `node --test tests/*.test.mjs` (Node 22).
 
