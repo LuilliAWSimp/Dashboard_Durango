@@ -20,3 +20,7 @@ canvas{width:100%;height:100%;position:absolute;inset:0;display:block;cursor:gra
 .legend .pipe-swatch{background:#788894;width:15px;height:5px;border-radius:2px;box-shadow:inset 0 1px #b1bac0}
 #network-legend[hidden]{display:none}
 @media(max-width:760px){.network-bar{padding:8px 10px;gap:5px 10px}.network-toggle{min-height:44px}#network-note{font-size:12px}}
+
+/* DGO-3D05: independently controlled illustrative mechanical movement. */
+.motion-toggle{min-height:36px}.motion-readout{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:8px 0 3px;font-size:12px;color:var(--muted);border-top:1px solid var(--border)}.motion-readout strong{font-size:12px;font-weight:650;text-align:right;color:var(--ink)}.motion-readout strong[data-state="moving"]{color:var(--accent)}.motion-note{font-size:11px;line-height:1.4;color:var(--muted);margin:0 0 2px}.network-bar button{min-height:40px}.network-bar #network-note{flex:1;min-width:180px}.motion-toggle:disabled{cursor:not-allowed}.motion-toggle[aria-pressed=false]{background:var(--panel);color:var(--muted)}
+@media(max-width:760px){.network-bar button{min-height:44px}.network-bar #network-note{flex-basis:100%;min-width:0}.motion-readout{font-size:13px}.motion-readout strong{font-size:13px}}
