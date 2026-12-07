@@ -4,3 +4,7 @@
 #backup[hidden]{display:none}button:disabled,select:disabled{opacity:.55;cursor:not-allowed}.label:focus-visible{z-index:5}
 
 @media(min-width:761px){.workspace{--workspace-height:clamp(580px,calc(100vh - 244px),780px)}.viewer,.side{height:var(--workspace-height);min-height:0}#scene{min-height:0}.equipment{min-height:0;overflow-y:auto}.detail{flex:none}.view-top,.view-bottom{flex:none}}
+
+/* DGO-3D02: inspection controls. */
+#labels.labels-hidden{display:none}.focus-button{width:100%;margin-top:10px;font-size:13px;color:var(--accent);background:var(--soft);min-height:40px}.view-tools button[aria-pressed=true]{background:var(--soft);color:var(--accent)}
+@media(max-width:760px){.focus-button,.view-tools button,.controls button{min-height:44px}}
