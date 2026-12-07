@@ -62,6 +62,11 @@ header{height:54px;padding:0 22px}main{max-width:2000px;padding:16px 22px 14px}.
 @media(min-width:1251px){.viewer,.side{height:clamp(490px,calc(100dvh - 300px),740px)}.plant-kpi{padding:10px 18px;gap:3px}.overview-chart{max-width:230px}.overview-groups .ov-row{padding:8px 0}.overview-foot{padding-top:5px;margin-top:7px}.side .item{min-height:26px;padding:3px 5px}.group-title{margin:3px 0 1px}.detail-actions{margin-top:9px}.side{gap:9px}.water-overview{min-width:0;min-height:0}}
 @media(max-width:760px){.water-overview{align-items:stretch}.overview-head,.overview-form,#overview-status{width:100%}.overview-foot{align-self:stretch}}
 
+/* DGO-3D08C: performance controls stay inside the existing settings menu. */
+.perf-option{display:flex;align-items:center;gap:8px;min-height:38px;font-size:13px;color:var(--ink)}.perf-option input{width:16px;height:16px;accent-color:#32b5d7}.perf-details{font-size:11px;line-height:1.5;color:var(--muted);white-space:normal;padding:7px 0;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}.perf-option:has(input:disabled){opacity:.65}
+
+.settings-popover{max-height:min(70dvh,440px);overflow-y:auto;overscroll-behavior:contain}
+
 </style></head>
 <body class="dark" data-default-source="live">
 <header><div class="brand"><div><strong>ARCA CONTINENTAL</strong><small>CONTROL HÍDRICO</small></div></div><div class="head-right"><span class="demo-pill sr-only" id="source-pill"><span></span><b id="source-label">Simulación</b></span><button id="theme" aria-label="Cambiar tema">Modo claro</button></div></header>
@@ -80,11 +85,11 @@ header{height:54px;padding:0 22px}main{max-width:2000px;padding:16px 22px 14px}.
  <div class="overview-chart"><svg id="overview-donut" viewBox="0 0 250 228" role="img" aria-label="Comparación de volúmenes"></svg><div class="ring-center"><span>Bombeo</span><strong id="overview-center">—</strong><small>m³</small></div></div>
  <div id="overview-groups" class="overview-groups"></div>
  <div class="overview-foot"><span id="overview-cut">—</span><p id="overview-note">Red hidráulica sin validar.</p></div>
-</aside><section class="viewer" aria-label="Maqueta tridimensional"><div class="view-top"><div class="view-title" id="view-title"><span class="dot"></span> Vista general</div><div class="view-tools"><button id="pause" aria-pressed="false">Pausar</button><button id="reset">Restablecer</button><details id="scene-settings" class="scene-settings"><summary><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2" fill="var(--panel)"/><circle cx="13" cy="10" r="2" fill="var(--panel)"/><circle cx="8" cy="15" r="2" fill="var(--panel)"/></svg>Ajustes</summary><div class="settings-popover"><div class="setting-row"><label for="quality">Calidad</label><select id="quality"><option value="low">Baja</option><option selected value="medium">Media</option><option value="high">Alta</option></select></div><div class="setting-row"><label for="lighting">Iluminación</label><select id="lighting"><option selected value="day">Día</option><option value="sunset">Tarde</option><option value="night">Noche</option></select></div><button id="toggle-labels" aria-pressed="false">Ocultar etiquetas</button><div class="network-bar"><button id="network-toggle" class="network-toggle" aria-pressed="true" aria-describedby="network-note"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v8h14v8M3 10v8M10 10V4"/><path d="M1 2h4m3 2h4m3 14h4M1 18h4"/></svg><span>Red conceptual</span><span id="network-state" class="network-state">Visible</span></button><button id="motion-toggle" class="network-toggle motion-toggle" aria-pressed="true" aria-describedby="motion-note"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14v8H3zM5 14v3m10-3v3M6 10h8m-3-3 3 3-3 3"/></svg><span>Maquinaria demo</span><span id="motion-state" class="network-state">Activa</span></button><span id="network-note">Red ilustrativa; conexiones no verificadas.</span></div></div></details></div></div><div id="scene"><canvas id="backup" aria-hidden="true" hidden></canvas><canvas id="gl" aria-label="Diorama 3D conceptual de Durango. Usa las flechas para girar y más o menos para acercar." tabindex="0"></canvas><div id="labels" aria-label="Equipos en la maqueta"></div><div id="fallback" hidden><h2>Vista 3D no disponible</h2><p>Activa la aceleración gráfica del navegador. Los equipos siguen disponibles en la lista lateral.</p></div></div><div class="view-bottom"><div class="legend"><span><i class="flow"></i> <span id="flow-legend">Flujo local simulado</span></span><span><i class="zero"></i> Sin flujo</span><span><i class="missing"></i> Sin datos</span><span id="network-legend"><i class="pipe-swatch"></i> Tubería ilustrativa</span></div><div class="controls"><button id="left" aria-label="Girar izquierda">↶</button><button id="right" aria-label="Girar derecha">↷</button><button id="out" aria-label="Alejar">−</button><button id="in" aria-label="Acercar">+</button><button id="top">Superior</button></div><span id="fps" class="perf">— FPS</span></div></section>
+</aside><section class="viewer" aria-label="Maqueta tridimensional"><div class="view-top"><div class="view-title" id="view-title"><span class="dot"></span> Vista general</div><div class="view-tools"><button id="pause" aria-pressed="false">Pausar</button><button id="reset">Restablecer</button><details id="scene-settings" class="scene-settings"><summary><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2" fill="var(--panel)"/><circle cx="13" cy="10" r="2" fill="var(--panel)"/><circle cx="8" cy="15" r="2" fill="var(--panel)"/></svg>Ajustes</summary><div class="settings-popover"><div class="setting-row"><label for="quality">Calidad</label><select id="quality"><option value="low">Baja</option><option selected value="medium">Media</option><option value="high">Alta</option></select></div><div class="setting-row"><label for="frame-limit">Fluidez</label><select id="frame-limit"><option value="30">30 FPS · ahorro</option><option value="60" selected>60 FPS</option><option value="120">120 FPS</option></select></div><label class="perf-option"><input type="checkbox" id="adaptive-resolution" checked> Resolución dinámica</label><div class="perf-details" id="render-info" aria-label="Diagnóstico gráfico">Preparando vista…</div><div class="setting-row"><label for="lighting">Iluminación</label><select id="lighting"><option selected value="day">Día</option><option value="sunset">Tarde</option><option value="night">Noche</option></select></div><button id="toggle-labels" aria-pressed="false">Ocultar etiquetas</button><div class="network-bar"><button id="network-toggle" class="network-toggle" aria-pressed="true" aria-describedby="network-note"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v8h14v8M3 10v8M10 10V4"/><path d="M1 2h4m3 2h4m3 14h4M1 18h4"/></svg><span>Red conceptual</span><span id="network-state" class="network-state">Visible</span></button><button id="motion-toggle" class="network-toggle motion-toggle" aria-pressed="true" aria-describedby="motion-note"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14v8H3zM5 14v3m10-3v3M6 10h8m-3-3 3 3-3 3"/></svg><span>Maquinaria demo</span><span id="motion-state" class="network-state">Activa</span></button><span id="network-note">Red ilustrativa; conexiones no verificadas.</span></div></div></details></div></div><div id="scene"><canvas id="backup" aria-hidden="true" hidden></canvas><canvas id="gl" aria-label="Diorama 3D conceptual de Durango. Usa las flechas para girar y más o menos para acercar." tabindex="0"></canvas><div id="labels" aria-label="Equipos en la maqueta"></div><div id="fallback" hidden><h2>Vista 3D no disponible</h2><p>Activa la aceleración gráfica del navegador. Los equipos siguen disponibles en la lista lateral.</p></div></div><div class="view-bottom"><div class="legend"><span><i class="flow"></i> <span id="flow-legend">Flujo local simulado</span></span><span><i class="zero"></i> Sin flujo</span><span><i class="missing"></i> Sin datos</span><span id="network-legend"><i class="pipe-swatch"></i> Tubería ilustrativa</span></div><div class="controls"><button id="left" aria-label="Girar izquierda">↶</button><button id="right" aria-label="Girar derecha">↷</button><button id="out" aria-label="Alejar">−</button><button id="in" aria-label="Acercar">+</button><button id="top">Superior</button></div><span id="fps" class="perf">— FPS</span></div></section>
 <aside class="side"><section class="detail"><div class="detail-label">Equipo seleccionado</div><h2 id="name">Pozo 1</h2><p id="group" class="subtitle">Pozos</p><div id="status" class="state">—</div><div class="metrics"><div><span>Caudal</span><strong id="flow">—</strong><small>L/s</small></div><div><span>Totalizador</span><strong id="total">—</strong><small>m³</small></div></div><div class="motion-readout demo-only"><span>Maquinaria demo</span><strong id="motion-detail">—</strong></div><p id="motion-note" class="motion-note demo-only">Movimiento ilustrativo, independiente del caudal.</p><div class="detail-actions"><button id="focus" class="focus-button">Enfocar equipo</button><button id="history-open" class="focus-button" type="button">Histórico</button></div><p class="note" id="reading-note">Lecturas de demostración, no operativas.</p></section><section class="equipment"><div class="equipment-head"><h2>Equipos</h2></div><div id="items"></div></section></aside>
 </div>
 <details class="sensor-volumes"><summary>Volumen por equipo</summary><p id="ranking-note">Selecciona un equipo para ver su detalle.</p><div id="overview-ranking" class="volume-rank"></div></details>
-<footer><span>DGO-3D08B · Solo lectura</span><span>Maqueta y red conceptuales; no representan el plano real.</span></footer></main>
+<footer><span>DGO-3D08C · Solo lectura</span><span>Maqueta y red conceptuales; no representan el plano real.</span></footer></main>
 <dialog id="history-dialog" aria-labelledby="history-title"><div class="hist-head"><div><p class="eyebrow" id="history-origin">HISTÓRICO</p><h2 id="history-title">Pozo 1</h2></div><button id="history-close" type="button" aria-label="Cerrar histórico">Cerrar</button></div>
 <form id="history-form" class="hist-form"><label>Desde<input id="history-start" type="date" required></label><label>Hasta<input id="history-end" type="date" required></label><label>Agrupación<select id="history-aggregation"><option value="quarter_hour">15 minutos</option><option value="hourly" selected>Por hora</option><option value="daily">Por día</option></select></label><button id="history-load" type="submit">Consultar</button></form>
 <div class="hist-body"><p id="history-status" role="status">Selecciona un periodo y consulta.</p><a id="history-login" class="login-link" href="/login" target="_blank" rel="noopener" hidden>Iniciar sesión</a><section id="history-result" hidden><div class="hist-result-head"><div><strong id="history-period"></strong><p id="history-notice" class="note" hidden></p></div><label>Métrica<select id="history-metric"><option value="flow">Caudal promedio</option><option value="total">Totalizador</option><option value="volume">Volumen validado</option></select></label></div><div class="hist-kpis"><div><span>Mínimo</span><strong id="history-min">—</strong></div><div><span>Máximo</span><strong id="history-max">—</strong></div><div><span>Último</span><strong id="history-last">—</strong></div></div><div class="hist-chart"><svg id="history-chart" viewBox="0 0 760 240" role="img" aria-label="Gráfica histórica del equipo"></svg></div><div class="hist-scrub"><label for="history-point">Explorar intervalo</label><input id="history-point" type="range" min="0" max="0" value="0" step="1"><output id="history-tooltip" for="history-point">—</output></div><details class="hist-table"><summary>Ver lecturas por intervalo</summary><div class="hist-table-scroll"><table><thead><tr><th scope="col">Intervalo</th><th scope="col">Caudal (L/s)</th><th scope="col">Totalizador (m³)</th><th scope="col">Volumen validado (m³)</th></tr></thead><tbody id="history-rows"></tbody></table></div></details><p class="note">Los espacios sin lectura no representan cero. El volumen se muestra solo cuando la API lo considera fiable.</p></section></div></dialog>
@@ -228,6 +233,36 @@ function demoOverview(equipment,day){const example={pozo_1:60,pozo_2:40,linea_1:
 function demoPartition(data){if(!data?.demo)return null;const [base,...groups]=data.groups;if(!base.complete||!groups.every(g=>g.complete)||base.value<=0)return null;const sum=groups.reduce((a,g)=>a+g.value,0);if(sum>base.value)return null;return {sum,remainder:base.value-sum};}
 function overviewCurrent(equipment,reading){const wells=equipment.filter(e=>e.type==='well').map(reading),all=equipment.map(reading),flows=wells.filter(r=>ovNum(r.flow)!==null);return {flow:flows.length?flows.reduce((s,r)=>s+r.flow,0):null,wellsWithFlow:wells.filter(r=>r.state==='active').length,wellsAvailable:flows.length,wellsCount:wells.length,available:all.filter(r=>r.flow!==null||r.total!==null).length,count:all.length};}
 
+// DGO-3D08C: bounded render policy. Pure helpers shared with the regression tests.
+const qualityScales = Object.freeze({low:.65,medium:1,high:1.25});
+const adaptiveLevels = Object.freeze([1,.9,.8,.7,.6]);
+function renderSize(width,height,quality,level=0,maxWidth=8192,maxHeight=8192){
+  const w=Math.max(1,width),h=Math.max(1,height),base=qualityScales[quality]??1;
+  const scale=Math.min(base*(adaptiveLevels[level]??1),maxWidth/w,maxHeight/h,Math.sqrt(3000000/(w*h)));
+  return {width:Math.max(1,Math.floor(w*scale)),height:Math.max(1,Math.floor(h*scale)),scale};
+}
+function newAdaptiveState(){return {level:0,slow:0,fast:0,cooldown:0};}
+// Hysteresis: two slow samples to reduce resolution, five fast samples to try recovering it.
+// Samples are rendered frames per second, not GPU timers. Don't adapt during idle/modal/hidden.
+function adaptiveStep(state,fps,target,enabled=true){
+  if(!enabled)return newAdaptiveState();
+  if(!Number.isFinite(fps)||fps<=0)return {...state,slow:0,fast:0};
+  const s={...state};if(s.cooldown>0){s.cooldown--;s.slow=0;s.fast=0;return s;}
+  s.slow=fps<target*.82?s.slow+1:0;s.fast=fps>=target*.95?s.fast+1:0;
+  if(s.slow>=2&&s.level<adaptiveLevels.length-1){s.level++;s.slow=0;s.fast=0;s.cooldown=3;}
+  else if(s.fast>=5&&s.level>0){s.level--;s.slow=0;s.fast=0;s.cooldown=5;}
+  return s;
+}
+function renderDeadline(now,deadline,target){
+  const interval=1000/target;
+  if(!deadline||now-deadline>interval*3)return now+interval;
+  // Advance on the original timeline, tolerating sub-millisecond RAF jitter.
+  return deadline+Math.max(1,Math.floor((now-deadline)/interval)+1)*interval;
+}
+function renderAnimation({paused,software,flowCount,demo,motionEnabled,machineCount}){
+  return !paused&&!software&&(flowCount>0||(demo&&motionEnabled&&machineCount>0));
+}
+
 const $=id=>document.getElementById(id), canvas=$('gl'), scene=$('scene');
 const groups=[...new Set(equipment.map(e=>e.group))], labelMap=new Map(), itemMap=new Map();
 const classes={active:'flow',off:'zero',none:'missing'};
@@ -239,6 +274,8 @@ const status=e=>reading(e).state;
 const statusText=e=>reading(e).label;
 let selected=equipment[0], quality='medium', lighting='day', showNetwork=true, motionEnabled=true, paused=matchMedia('(prefers-reduced-motion: reduce)').matches, dark=document.body.classList.contains('dark');
 let yaw=.34, pitch=.72, zoom=1, center=[0,.45,0], dirty=true, time=0, machineTime=0, engine=null;
+let wakeScene=()=>{}, frameLimit=60, dynamicResolution=true, adaptive=newAdaptiveState();
+function invalidateScene(){dirty=true;wakeScene();}
 // Independent, fictional machine scenario: NEVER infer a real run signal from water flow.
 // Linea 3 intentionally has positive demo flow but a resting conveyor.
 const demoMotion=Object.freeze({pozo_1:'moving',pozo_2:'moving',linea_1:'moving',linea_3:'rest',linea_4:'rest',linea_5:'moving',lavadora_linea_2:'moving',lavadora_vidrio:'unknown',lavadora_ref_pet:'unknown',jarabes:'moving'});
@@ -252,14 +289,16 @@ function syncMotion(){
   $('motion-detail').dataset.state=dataMode==='demo'&&moving&&motionEnabled&&!paused&&!software?'moving':state==='unknown'?'unknown':'rest';
 }
 function syncLighting(){scene.dataset.light=lighting;document.body.dataset.light=lighting;}syncLighting();
-function select(e){selected=e;$('name').textContent=e.name;$('group').textContent=e.group;$('status').textContent=statusText(e);$('status').className='state '+status(e);const r=reading(e);$('flow').textContent=fmt(r.flow);$('total').textContent=fmt(r.total);$('reading-note').textContent=dataMode==='demo'?'Lecturas de demostración, no operativas.':r.stamp?'Última lectura: '+r.stamp.replace('T',' '):'Sin fecha de lectura disponible.';for(const item of equipment){const yes=String(item===e);itemMap.get(item.key)?.setAttribute('aria-pressed',yes);labelMap.get(item.key)?.setAttribute('aria-pressed',yes);}syncMotion();for(const row of $('overview-ranking').children)row.setAttribute('aria-pressed',String(row.dataset.key===e.key));dirty=true;}
+function select(e){selected=e;$('name').textContent=e.name;$('group').textContent=e.group;$('status').textContent=statusText(e);$('status').className='state '+status(e);const r=reading(e);$('flow').textContent=fmt(r.flow);$('total').textContent=fmt(r.total);$('reading-note').textContent=dataMode==='demo'?'Lecturas de demostración, no operativas.':r.stamp?'Última lectura: '+r.stamp.replace('T',' '):'Sin fecha de lectura disponible.';for(const item of equipment){const yes=String(item===e);itemMap.get(item.key)?.setAttribute('aria-pressed',yes);labelMap.get(item.key)?.setAttribute('aria-pressed',yes);}syncMotion();for(const row of $('overview-ranking').children)row.setAttribute('aria-pressed',String(row.dataset.key===e.key));invalidateScene();}
 for(const g of groups){const title=document.createElement('p');title.className='group-title';title.textContent=g.toUpperCase();$('items').append(title);for(const e of equipment.filter(e=>e.group===g)){const b=document.createElement('button');b.className='item';b.innerHTML=`<i class="${classes[status(e)]}"></i><span></span><small></small>`;b.querySelector('span').textContent=e.name;b.querySelector('small').textContent=reading(e).flow===null?'—':fmt(reading(e).flow)+' L/s';b.addEventListener('click',()=>select(e));$('items').append(b);itemMap.set(e.key,b);const label=document.createElement('button');label.className='label';label.innerHTML=`<i class="${classes[status(e)]}"></i><span></span>`;label.querySelector('span').textContent=e.name;label.addEventListener('click',()=>select(e));$('labels').append(label);labelMap.set(e.key,label);}}
 select(selected);
-function updateReadings(){for(const e of equipment){const r=reading(e),b=itemMap.get(e.key),l=labelMap.get(e.key);b.querySelector('i').className=classes[r.state];l.querySelector('i').className=classes[r.state];b.querySelector('small').textContent=r.flow===null?'—':fmt(r.flow)+' L/s';b.title=r.label;l.title=r.label;}select(selected);updateCurrentKPIs();}
+function updateReadings(){refreshFlowSources();for(const e of equipment){const r=reading(e),b=itemMap.get(e.key),l=labelMap.get(e.key);b.querySelector('i').className=classes[r.state];l.querySelector('i').className=classes[r.state];b.querySelector('small').textContent=r.flow===null?'—':fmt(r.flow)+' L/s';b.title=r.label;l.title=r.label;}select(selected);updateCurrentKPIs();}
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
-function change(fn){fn();dirty=true;}
+function change(fn){fn();invalidateScene();}
 $('theme').onclick=()=>change(()=>{dark=!dark;document.body.classList.toggle('dark',dark);$('theme').textContent=dark?'Modo claro':'Modo oscuro';});
-$('quality').onchange=e=>change(()=>quality=e.target.value);
+$('quality').onchange=e=>change(()=>{quality=e.target.value;resetRenderPolicy();});
+$('frame-limit').onchange=e=>change(()=>{frameLimit=Number(e.target.value);resetRenderPolicy();});
+$('adaptive-resolution').onchange=e=>change(()=>{dynamicResolution=e.target.checked;resetRenderPolicy();});
 $('lighting').onchange=e=>change(()=>{lighting=e.target.value;syncLighting();});
 // A separate, hypothetical network layer, never part of operational data.
 function syncNetwork(){
@@ -271,7 +310,7 @@ $('network-toggle').onclick=()=>change(()=>{showNetwork=!showNetwork;syncNetwork
 syncNetwork();
 const sceneSettings=$('scene-settings');document.addEventListener('pointerdown',e=>{if(sceneSettings.open&&!sceneSettings.contains(e.target))sceneSettings.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sceneSettings.open){sceneSettings.open=false;sceneSettings.querySelector('summary').focus();}});
 $('motion-toggle').onclick=()=>change(()=>{motionEnabled=!motionEnabled;syncMotion();});
-function pause(){paused=!paused;syncPause();dirty=true;}function syncPause(){$('pause').textContent=paused?'Reanudar':'Pausar';$('pause').setAttribute('aria-pressed',String(paused));syncMotion();}syncPause();$('pause').onclick=pause;
+function pause(){paused=!paused;syncPause();invalidateScene();}function syncPause(){$('pause').textContent=paused?'Reanudar':'Pausar';$('pause').setAttribute('aria-pressed',String(paused));syncMotion();}syncPause();$('pause').onclick=pause;
 $('reset').onclick=()=>change(()=>{yaw=.34;pitch=.72;zoom=1;center=[0,.45,0];});$('top').onclick=()=>change(()=>{yaw=0;pitch=1.49;zoom=1;center=[0,.45,0];});
 $('focus').onclick=()=>change(()=>{center=[selected.x,1.1,selected.z];zoom=4.2;});
 $('toggle-labels').onclick=()=>{const hidden=$('labels').classList.toggle('labels-hidden');$('toggle-labels').setAttribute('aria-pressed',String(hidden));$('toggle-labels').textContent=hidden?'Mostrar etiquetas':'Ocultar etiquetas';};
@@ -468,14 +507,16 @@ function makeNetwork(){
 }
 
 // DGO-3D05: independent local motion batches. Off/missing never emit flow pulses.
-const flowUnits=()=>equipment.filter(e=>reading(e).state==='active'&&Number.isFinite(reading(e).flow)&&reading(e).flow>0);
+let flowSources=[],flowRevision=0;
+function refreshFlowSources(){flowSources=equipment.flatMap(e=>{const r=reading(e);return r.state==='active'&&Number.isFinite(r.flow)&&r.flow>0?[{x:e.x,z:e.z,speed:.28+Math.min(1.1,Math.sqrt(r.flow)*.18)}]:[];});flowRevision++;}
+refreshFlowSources();
 const movingUnits=equipment.filter(e=>machineState(e)==='moving');
 const beltUnits=movingUnits.filter(e=>e.type==='line'||e.type==='washer');
 const rotorUnits=movingUnits.filter(e=>e.type==='well'||e.type==='syrup');
 const beltSpec=e=>e.type==='line'?{x:e.x+.15,z:e.z+.55,w:2.6,speed:.44}:{x:e.x-.25,z:e.z+.65,w:2.72,speed:.32};
 function fillFlowPoses(t,out){
   let k=0;
-  for(const e of flowUnits()){const speed=.28+Math.min(1.1,Math.sqrt(reading(e).flow)*.18);for(let i=0;i<4;i++){
+  for(const e of flowSources){const speed=e.speed;for(let i=0;i<4;i++){
     const p=(t*speed+i/4)%1;out[k++]=e.x-.65+p*1.55;out[k++]=.94;out[k++]=e.z+1.25;out[k++]=0;
   }}return k/4;
 }
@@ -511,14 +552,39 @@ function frozenMotion(batches){
 function createEngine(){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,powerPreference:'high-performance'});if(!gl)throw Error('WebGL 2 no disponible');const shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};const vs=shader(gl.VERTEX_SHADER,`#version 300 es
 in vec3 p;in vec3 n;in vec3 c;in vec4 instancePose;uniform vec3 rightV,upV,camV;uniform vec2 halfV;uniform vec3 centerV;out vec3 color;out vec3 normal;out vec3 worldP;vec3 rotateY(vec3 v,float a){float cs=cos(a),sn=sin(a);return vec3(cs*v.x+sn*v.z,v.y,-sn*v.x+cs*v.z);}void main(){worldP=rotateY(p,instancePose.w)+instancePose.xyz;vec3 q=worldP-centerV;gl_Position=vec4(dot(q,rightV)/halfV.x,dot(q,upV)/halfV.y,-dot(q,camV)/60.,1.);normal=rotateY(n,instancePose.w);color=c;}`),fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 color;in vec3 normal;in vec3 worldP;uniform float themeDark;uniform float lightMode;uniform vec3 camV;out vec4 outColor;vec3 presetTint(float m){if(m<.5)return vec3(1.0);if(m<1.5)return vec3(1.08,.97,.87);return vec3(.82,.9,1.08);}vec3 presetKey(float m){if(m<.5)return normalize(vec3(-.55,1.,.65));if(m<1.5)return normalize(vec3(-.18,.82,.96));return normalize(vec3(-.72,.58,.28));}vec3 presetFill(float m){if(m<.5)return normalize(vec3(.48,.58,-.65));if(m<1.5)return normalize(vec3(.36,.46,-.8));return normalize(vec3(.25,.42,-.92));}float presetAmbient(float m){if(m<.5)return .56;if(m<1.5)return .48;return .42;}void main(){vec3 nrm=normalize(normal);vec3 key=presetKey(lightMode);vec3 fill=presetFill(lightMode);vec3 viewDir=normalize(camV);float diff=max(dot(nrm,key),0.0);float fillDiff=max(dot(nrm,fill),0.0);vec3 reflected=reflect(-key,nrm);float spec=pow(max(dot(reflected,viewDir),0.0),24.0);float rim=pow(1.0-max(dot(nrm,viewDir),0.0),2.0);float heightBoost=mix(.94,1.08,smoothstep(-.1,3.35,worldP.y));vec3 col=color*(presetAmbient(lightMode)+diff*.46+fillDiff*.14);col*=heightBoost;col*=mix(vec3(1.0),presetTint(lightMode),.18);col+=spec*mix(vec3(.08,.1,.11),vec3(.2,.17,.12),step(.5,lightMode));col+=rim*mix(vec3(.08,.11,.14),vec3(.14,.11,.1),step(.5,lightMode))*.32;if(themeDark>.5)col=mix(col,col*vec3(.78,.86,1.),.18);if(lightMode>1.5)col*=vec3(.88,.92,1.02);outColor=vec4(col,1.);}`);const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);const uniforms=Object.fromEntries(['rightV','upV','camV','halfV','centerV','themeDark','lightMode'].map(n=>[n,gl.getUniformLocation(prog,n)]));function buffer(data){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);for(const [i,n] of ['p','n','c'].entries()){const loc=gl.getAttribLocation(prog,n);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,36,i*12);}return {vao,count:data.length/9};}const world=buffer(makeWorld()),network=buffer(makeNetwork());const instanceLoc=gl.getAttribLocation(prog,'instancePose');gl.vertexAttrib4f(instanceLoc,0,0,0,0);
-const batches=motionBatches().map(b=>{const model=buffer(b.geometry),buf=gl.createBuffer();gl.bindVertexArray(model.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,b.poses.byteLength,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(instanceLoc);gl.vertexAttribPointer(instanceLoc,4,gl.FLOAT,false,16,0);gl.vertexAttribDivisor(instanceLoc,1);return {...b,model,buf};});gl.enable(gl.DEPTH_TEST);let R,U,C,halfW,halfH,cssW,cssH,labelView='';function draw(buf){gl.bindVertexArray(buf.vao);gl.drawArrays(gl.TRIANGLES,0,buf.count);}function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}return {gl,project,render(){cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;const scale={low:.65,medium:1,high:1.25}[quality];const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);C=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];R=norm(cross([0,1,0],C));U=norm(cross(C,R));const a=cssW/cssH;halfH=overviewFrame(R,U,a)/zoom;halfW=halfH*a;gl.uniform3fv(uniforms.rightV,R);gl.uniform3fv(uniforms.upV,U);gl.uniform3fv(uniforms.camV,C);gl.uniform2f(uniforms.halfV,halfW,halfH);gl.uniform1f(uniforms.themeDark,dark?1:0);gl.uniform1f(uniforms.lightMode,({day:0,sunset:1,night:2}[lighting]??0));gl.uniform3fv(uniforms.centerV,center);draw(world);if(showNetwork)draw(network);for(const b of batches){if(!b.poses.length)continue;const count=b.name==='flow'?b.fill(b.clock(),b.poses):(b.fill(b.clock(),b.poses),b.poses.length/4);if(!count)continue;gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.poses);gl.bindVertexArray(b.model.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,b.model.count,count);}const viewKey=[yaw,pitch,zoom,lighting,...center,cssW,cssH].join('/');if(viewKey!==labelView){labelView=viewKey;for(const unit of equipment){const label=labelMap.get(unit.key);const [x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}}},triangles:world.count/3,networkTriangles:network.count/3};}
+const batches=motionBatches().map(b=>{const model=buffer(b.geometry),buf=gl.createBuffer();gl.bindVertexArray(model.vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,b.poses.byteLength,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(instanceLoc);gl.vertexAttribPointer(instanceLoc,4,gl.FLOAT,false,16,0);gl.vertexAttribDivisor(instanceLoc,1);return {...b,model,buf,lastClock:null,lastRevision:-1,count:0};});gl.enable(gl.DEPTH_TEST);
+const dims=gl.getParameter(gl.MAX_VIEWPORT_DIMS),rb=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),maxWidth=Math.min(dims[0],rb),maxHeight=Math.min(dims[1],rb);
+let R,U,C,halfW,halfH,cssW,cssH,viewKey='',lastLight='',stats=null;
+function draw(buf){gl.bindVertexArray(buf.vao);gl.drawArrays(gl.TRIANGLES,0,buf.count);}
+function project(p){if(!R)return [Infinity,Infinity];const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}
+return {gl,project,get stats(){return stats;},render(){
+  cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;
+  const size=renderSize(cssW,cssH,quality,dynamicResolution?adaptive.level:0,maxWidth,maxHeight),w=size.width,h=size.height;
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const key=[yaw,pitch,zoom,...center,cssW,cssH].join('/');
+  if(viewKey!==key){viewKey=key;C=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];R=norm(cross([0,1,0],C));U=norm(cross(C,R));const a=cssW/cssH;halfH=overviewFrame(R,U,a)/zoom;halfW=halfH*a;
+    gl.uniform3fv(uniforms.rightV,R);gl.uniform3fv(uniforms.upV,U);gl.uniform3fv(uniforms.camV,C);gl.uniform2f(uniforms.halfV,halfW,halfH);gl.uniform3fv(uniforms.centerV,center);
+    for(const unit of equipment){const label=labelMap.get(unit.key),[x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}
+  }
+  const lightKey=lighting+'/'+dark;if(lightKey!==lastLight){lastLight=lightKey;gl.uniform1f(uniforms.themeDark,dark?1:0);gl.uniform1f(uniforms.lightMode,({day:0,sunset:1,night:2}[lighting]??0));}
+  draw(world);let calls=1,triangles=world.count/3;
+  if(showNetwork){draw(network);calls++;triangles+=network.count/3;}
+  for(const b of batches){if(!b.poses.length)continue;const clock=b.clock(),revision=b.name==='flow'?flowRevision:0;
+    if(clock!==b.lastClock||revision!==b.lastRevision){b.lastClock=clock;b.lastRevision=revision;b.count=b.name==='flow'?b.fill(clock,b.poses):(b.fill(clock,b.poses),b.poses.length/4);
+      if(b.count){gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,b.poses,0,b.count*4);}
+    }
+    if(!b.count)continue;gl.bindVertexArray(b.model.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,b.model.count,b.count);calls++;triangles+=b.model.count/3*b.count;
+  }
+  stats={width:w,height:h,scale:size.scale,calls,triangles};
+},triangles:world.count/3,networkTriangles:network.count/3};}
 // CPU rasterizer for an on-demand, non-animated fallback. Same model and camera;
 // deliberately capped resolution. No FPS claim or continuous animation in this mode.
 function createSoftwareEngine(){
   const backup=$('backup'),ctx=backup.getContext('2d',{alpha:true});if(!ctx)throw Error('Canvas 2D no disponible');
   const original=makeWorld(),pipes=makeNetwork(),snapshot=frozenMotion(motionBatches().filter(b=>b.name!=='flow')),base=new Float32Array(original.length+snapshot.length);base.set(original);base.set(snapshot,original.length);const combined=new Float32Array(base.length+pipes.length);combined.set(base);combined.set(pipes,base.length);let R,U,C,halfW,halfH,cssW,cssH;
   const lightSet=()=>lighting==='sunset'?{key:norm([-.18,.82,.96]),fill:norm([.36,.46,-.8]),ambient:.48,tint:[1.08,.97,.87]}:lighting==='night'?{key:norm([-.72,.58,.28]),fill:norm([.25,.42,-.92]),ambient:.42,tint:[.82,.9,1.08]}:{key:norm([-.55,1,.65]),fill:norm([.48,.58,-.65]),ambient:.56,tint:[1,1,1]};
-  function project(p){const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}
+  function project(p){if(!R)return [Infinity,Infinity];const q=vsub(p,center);return [(dot(q,R)/halfW+1)*cssW/2,(1-dot(q,U)/halfH)*cssH/2];}
   return {software:true,project,triangles:base.length/27,networkTriangles:pipes.length/27,render(){
     const data=showNetwork?combined:base;
     cssW=scene.clientWidth;cssH=scene.clientHeight;if(!cssW||!cssH)return;
@@ -536,10 +602,55 @@ function createSoftwareEngine(){
     for(const unit of equipment){const label=labelMap.get(unit.key);const [x,y]=project([unit.x,labelHeight(unit),unit.z]);label.style.left=`${x}px`;label.style.top=`${y}px`;label.style.visibility=x<0||x>cssW||y<14||y>cssH?'hidden':'visible';}
   }};
 }
-function fallback(){try{engine=createSoftwareEngine();$('backup').hidden=false;canvas.style.opacity='0';$('view-title').lastChild.textContent=' Vista estática';$('fps').textContent='Estática · sin WebGL';$('pause').disabled=true;$('quality').disabled=true;$('motion-toggle').disabled=true;syncMotion();$('fallback').hidden=true;dirty=true;}catch(e){console.warn(e);engine=null;$('fallback').hidden=false;$('labels').hidden=true;$('fps').textContent='— FPS';}}
+// DGO-3D08C: render only when visible and when an animation or a change needs a frame.
+let raf=0,sceneVisible=true,lastRendered=0,deadline=0,sampleStart=0,sampleFrames=0,lastFPS=null;
+const historyModal=$('history-dialog');
+const needsAnimation=()=>renderAnimation({paused,software:!engine||!!engine.software,flowCount:flowSources.length,demo:dataMode==='demo',motionEnabled,machineCount:movingUnits.length});
+const canRender=()=>!!engine&&!document.hidden&&sceneVisible&&!historyModal.open;
+function resetRenderTiming(){lastRendered=0;deadline=0;sampleStart=0;sampleFrames=0;lastFPS=null;}
+function resetRenderPolicy(){adaptive=newAdaptiveState();resetRenderTiming();}
+function renderStatus(){
+  const info=$('render-info'),fps=$('fps');let label;
+  if(!engine)label='Vista no disponible';else if(engine.software)label='Vista estática';else if(!canRender())label='En espera';else if(paused)label='Pausa';else if(!needsAnimation())label='En reposo';else label=lastFPS===null?'— FPS':lastFPS+' FPS';
+  if(fps.textContent!==label)fps.textContent=label;
+  const s=engine?.stats;
+  const detail=engine?.software?'Respaldo estático · sin WebGL':s?`${s.width} × ${s.height} px · ${Math.round(s.scale*100)}% · ${s.calls} dibujos · ${s.triangles.toLocaleString('es-MX')} triángulos${lastFPS?` · ${(1000/lastFPS).toFixed(1)} ms/fotograma`:''}`:'Preparando vista…';
+  if(info.textContent!==detail)info.textContent=detail;
+}
+wakeScene=()=>{
+  if(!canRender()){if(raf){cancelAnimationFrame(raf);raf=0;}resetRenderTiming();renderStatus();return;}
+  if(!raf&&(dirty||needsAnimation()))raf=requestAnimationFrame(frame);
+  if(!dirty&&!needsAnimation())renderStatus();
+};
+function frame(now){
+  raf=0;if(!canRender()){resetRenderTiming();renderStatus();return;}
+  const animate=needsAnimation();
+  // An interaction can request a frame immediately; otherwise respect the configured cadence.
+  if(dirty||(animate&&(!deadline||now+1>=deadline))){
+    if(animate){const dt=lastRendered?Math.min(.15,(now-lastRendered)/1000):0;time+=dt;if(motionEnabled&&dataMode==='demo')machineTime+=dt;}
+    lastRendered=now;deadline=renderDeadline(now,deadline,frameLimit);dirty=false;engine.render();
+    if(animate){
+      if(!sampleStart){sampleStart=now;sampleFrames=0;}else sampleFrames++;
+      if(now-sampleStart>=1000){lastFPS=Math.round(sampleFrames*1000/(now-sampleStart));sampleStart=now;sampleFrames=0;
+        // A 120-FPS option is a ceiling, not a guarantee of a 120-Hz monitor.
+        adaptive=adaptiveStep(adaptive,lastFPS,Math.min(frameLimit,60),dynamicResolution);renderStatus();
+      }
+    }else{resetRenderTiming();renderStatus();}
+    if(lastFPS===null)renderStatus();
+  }
+  wakeScene();
+}
+function setRenderVisibility(){if(canRender())invalidateScene();else wakeScene();}
+function fallback(){try{engine=createSoftwareEngine();$('backup').hidden=false;canvas.style.opacity='0';$('view-title').lastChild.textContent=' Vista estática';$('pause').disabled=true;$('quality').disabled=true;$('frame-limit').disabled=true;$('adaptive-resolution').disabled=true;$('motion-toggle').disabled=true;syncMotion();$('fallback').hidden=true;resetRenderTiming();invalidateScene();}catch(e){console.warn(e);engine=null;$('fallback').hidden=false;$('labels').hidden=true;wakeScene();}}
 try{engine=createEngine();canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback();});canvas.addEventListener('webglcontextrestored',()=>location.reload());}catch(e){console.warn(e);fallback();}
-new ResizeObserver(()=>dirty=true).observe(scene);let last=performance.now(),sample=last,frames=0;
-function frame(now){requestAnimationFrame(frame);if(!engine||document.hidden){last=now;sample=now;frames=0;return;}const dt=Math.min(.15,(now-last)/1000);last=now;if(!paused&&!engine.software){time+=dt;if(motionEnabled&&dataMode==='demo')machineTime+=dt;dirty=true;}if(dirty){engine.render();dirty=false;frames++;}if(now-sample>=700){$('fps').textContent=engine.software?'Sin WebGL':paused?'Pausa':`${Math.round(frames*1000/(now-sample))} FPS`;sample=now;frames=0;}}requestAnimationFrame(frame);
+new ResizeObserver(invalidateScene).observe(scene);
+if('IntersectionObserver' in window)new IntersectionObserver(entries=>{sceneVisible=entries[0].isIntersecting;setRenderVisibility();},{threshold:0}).observe(scene);
+document.addEventListener('visibilitychange',setRenderVisibility);
+window.addEventListener('pageshow',setRenderVisibility);
+window.addEventListener('pagehide',()=>{if(raf)cancelAnimationFrame(raf);raf=0;resetRenderTiming();});
+historyModal.addEventListener('close',setRenderVisibility);
+$('scene-settings').addEventListener('toggle',renderStatus);
+invalidateScene();
 
 // DGO-3D07: read-only polling, bounded retry and same-origin existing login.
 let requestController=null, pollTimer=0, generation=0, recoveredBinding='', humanAt=0, lastSuccessfulAt=0, failures=0, authRequired=false, nextPollAt=0;
@@ -607,7 +718,7 @@ async function loadHistory(){
  catch(err){if(version!==historyVersion||!dialog.open)return;if(err.http===401||err.http===403){sessionNeeded(err.http);historyStatus(err.http===401?'Inicia sesión para consultar el histórico.':'Acceso no autorizado.','error');}else historyStatus(err.name==='AbortError'?'La consulta tardó demasiado. Intenta un periodo menor.':'No fue posible obtener el histórico. Comprueba el periodo o vuelve a consultar.','error');}
  finally{clearTimeout(timeout);if(version===historyVersion){historyController=null;$('history-load').disabled=false;}}
 }
-$('history-open').onclick=()=>{historyEquipment=selected;historyMode=dataMode;clearHistory();const today=plantDay();$('history-title').textContent=selected.name;$('history-origin').textContent=dataMode==='live'?'HISTÓRICO · PLANTA':'HISTÓRICO · SIMULACIÓN';$('history-start').value=today;$('history-end').value=today;$('history-start').max=today;$('history-end').max=today;$('history-aggregation').value='hourly';$('history-metric').value='flow';dialog.showModal();loadHistory();};
+$('history-open').onclick=()=>{historyEquipment=selected;historyMode=dataMode;clearHistory();const today=plantDay();$('history-title').textContent=selected.name;$('history-origin').textContent=dataMode==='live'?'HISTÓRICO · PLANTA':'HISTÓRICO · SIMULACIÓN';$('history-start').value=today;$('history-end').value=today;$('history-start').max=today;$('history-end').max=today;$('history-aggregation').value='hourly';$('history-metric').value='flow';dialog.showModal();setRenderVisibility();loadHistory();};
 $('history-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>clearHistory());$('history-form').addEventListener('submit',e=>{e.preventDefault();loadHistory();});$('history-metric').onchange=updateHistoryPoint;$('history-point').oninput=updateHistoryPoint;
 function historyPointer(event){if(!historyData||!historyData.series.points.length)return;const svg=$('history-chart'),r=svg.getBoundingClientRect();if(!r.width)return;const local=(event.clientX-r.left)*760/r.width;const i=clamp(Math.round((local-78)/660*(historyData.series.points.length-1)),0,historyData.series.points.length-1);if(String(i)!==$('history-point').value){$('history-point').value=String(i);updateHistoryPoint();}}
 $('history-chart').addEventListener('pointermove',e=>{if(e.pointerType==='mouse')historyPointer(e);});$('history-chart').addEventListener('click',historyPointer);

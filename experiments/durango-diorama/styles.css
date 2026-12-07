@@ -58,3 +58,8 @@ header{height:54px;padding:0 22px}main{max-width:2000px;padding:16px 22px 14px}.
 /* Final compact proportions; smaller screens keep natural scroll rather than clip content. */
 @media(min-width:1251px){.viewer,.side{height:clamp(490px,calc(100dvh - 300px),740px)}.plant-kpi{padding:10px 18px;gap:3px}.overview-chart{max-width:230px}.overview-groups .ov-row{padding:8px 0}.overview-foot{padding-top:5px;margin-top:7px}.side .item{min-height:26px;padding:3px 5px}.group-title{margin:3px 0 1px}.detail-actions{margin-top:9px}.side{gap:9px}.water-overview{min-width:0;min-height:0}}
 @media(max-width:760px){.water-overview{align-items:stretch}.overview-head,.overview-form,#overview-status{width:100%}.overview-foot{align-self:stretch}}
+
+/* DGO-3D08C: performance controls stay inside the existing settings menu. */
+.perf-option{display:flex;align-items:center;gap:8px;min-height:38px;font-size:13px;color:var(--ink)}.perf-option input{width:16px;height:16px;accent-color:#32b5d7}.perf-details{font-size:11px;line-height:1.5;color:var(--muted);white-space:normal;padding:7px 0;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}.perf-option:has(input:disabled){opacity:.65}
+
+.settings-popover{max-height:min(70dvh,440px);overflow-y:auto;overscroll-behavior:contain}

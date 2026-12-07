@@ -1,3 +1,19 @@
+# DGO-3D08C — Optimización gráfica
+
+Aplicar sobre DGO-3D08B, rama `diorama`. Commit: `DGO-3D08C - Renderizado adaptativo y optimizacion grafica del diorama`.
+
+- Se conserva exactamente el diseño ejecutivo, los cuatro KPIs, las API, autenticación, históricos, distribución de agua, geometría, materiales, red conceptual y semántica de lecturas de DGO-3D08B.
+- En Ajustes: Fluidez 30 (ahorro), 60 (predeterminado) o 120 FPS como límites de animación, no garantías de FPS. Resolución dinámica activada inicialmente; reduce progresivamente la escala del perfil Baja/Media/Alta al detectar FPS bajos sostenidos y prueba recuperar la calidad después de varios intervalos estables. Para fijar el perfil, desactivar resolución dinámica. Los cambios de ajuste reinician la adaptación. La opción de 120 utiliza 60 como objetivo adaptativo máximo para evitar reducir calidad solamente porque una pantalla sea de 60 Hz. La calidad también respeta los límites del framebuffer y un presupuesto de 3 millones de píxeles por fotograma (incluso sin resolución dinámica). No depende de la escala del escritorio.
+- Renderizado bajo demanda sin un bucle activo cuando no hay pulsos ni maquinaria de demostración en movimiento, o al pausar. Cambios de cámara, equipo, tema, datos o tamaño vuelven a dibujar. Se suspende el bucle gráfico al ocultar la pestaña, desplazar completamente la maqueta fuera de pantalla o abrir el histórico; al regresar se repinta sin intentar recuperar todos los fotogramas perdidos. La API conserva su programación anterior. El modo estático de respaldo no anima ni informa FPS; se deshabilitan las opciones exclusivas de WebGL.
+- Se almacenan los puntos de flujo activos al actualizar lecturas, se evita recalcular el encuadre/uniformes de cámara y posición de etiquetas sin cambios de vista, se reutilizan posiciones de instancias si su reloj no avanza y solo se sube la porción activa de los pulsos. No cambia el shader ni el número máximo de triángulos o llamadas de dibujo; la reducción de trabajo depende del escenario. Se mantienen congeladas las máquinas de demostración en modo real y no se crean pulsos por caudales nulos, cero, atrasados o sin actividad confirmada.
+- El diagnóstico en Ajustes indica resolución interna, porcentaje de escala respecto al canvas CSS, dibujos y triángulos enviados en el último fotograma y tiempo medio estimado a partir de FPS (no tiempo de GPU). El indicador inferior muestra FPS durante animación y Pausa/En reposo/Vista estática cuando corresponde.
+- Validación: 15 pruebas Node (11 previas + 4 de resolución, adaptación, cadencia y política de animación), pruebas Chromium de interfaz, históricos, API simulada y responsive; WebGL simulado verificó 33 fotogramas en 1.1 s con límite de 30 FPS, perfiles baja/alta, pausa, un nuevo fotograma al cambiar zoom, suspensión con histórico y fuera de pantalla, y reanudación. Esto verifica la lógica de llamadas al renderizador, no rendimiento ni shaders en GPU real. Chromium del entorno no expone WebGL 2 ni con SwiftShader, por lo que no se afirman mejoras de FPS medidas en GPU. Capturas del respaldo estático; queda pendiente medir rendimiento en planta.
+- En planta reemplazar solo `frontend/public/diorama/index.html` y recargar con Ctrl+Shift+R. En rama experimental aplicar todo el ZIP. No requiere cambios del backend o SQL Server. Para reconstruir los HTML autónomos: `python build_portable.py`; pruebas: `node --test tests/*.test.mjs`.
+
+Siguiente: DGO-3D09, exploración en primera persona.
+
+---
+
 # DGO-3D08B — Limpieza ejecutiva de interfaz
 
 Aplicar sobre DGO-3D08 en la rama `diorama`. Commit: `DGO-3D08B - Limpieza ejecutiva de interfaz del diorama`.
