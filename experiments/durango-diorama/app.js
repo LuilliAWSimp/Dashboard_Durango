@@ -1,5 +1,6 @@
 import { equipment, fmt } from './catalog.js';
 import { liveAllowed, emptyReading, decodeSnapshot, demoReading, sessionHeaders } from './live.js';
+import { historyMetrics, plantDay, historyQuery, decodeHistory, metricStats, demoHistory, nextRetry } from './history.js';
 const $=id=>document.getElementById(id), canvas=$('gl'), scene=$('scene');
 const groups=[...new Set(equipment.map(e=>e.group))], labelMap=new Map(), itemMap=new Map();
 const classes={active:'flow',off:'zero',none:'missing'};
@@ -310,40 +311,83 @@ try{engine=createEngine();canvas.addEventListener('webglcontextlost',e=>{e.preve
 new ResizeObserver(()=>dirty=true).observe(scene);let last=performance.now(),sample=last,frames=0;
 function frame(now){requestAnimationFrame(frame);if(!engine||document.hidden){last=now;sample=now;frames=0;return;}const dt=Math.min(.15,(now-last)/1000);last=now;if(!paused&&!engine.software){time+=dt;if(motionEnabled&&dataMode==='demo')machineTime+=dt;dirty=true;}if(dirty){engine.render();dirty=false;frames++;}if(now-sample>=700){$('fps').textContent=engine.software?'Estática · sin WebGL':paused?'Pausa':`${Math.round(frames*1000/(now-sample))} FPS`;sample=now;frames=0;}}requestAnimationFrame(frame);
 
-// DGO-3D06: same-origin, authenticated, read-only polling. Never replace failed real data with a demo.
-let requestController=null, pollTimer=0, generation=0, recoveredBinding='', humanAt=0, lastSuccessfulAt=0;
+// DGO-3D07: read-only polling, bounded retry and same-origin existing login.
+let requestController=null, pollTimer=0, generation=0, recoveredBinding='', humanAt=0, lastSuccessfulAt=0, failures=0, authRequired=false, nextPollAt=0;
 const storageRead=key=>{for(const kind of ['localStorage','sessionStorage']){try{const v=window[kind].getItem(key);if(v)return v;}catch{}}return '';};
 for(const name of ['pointerdown','keydown','touchstart'])window.addEventListener(name,e=>{if(e.isTrusted)humanAt=Date.now();},{passive:true,capture:true});
-function setConnection(state,title,note){$('connection-status').textContent=title;$('connection-note').textContent=note;$('connection-status').parentElement.dataset.state=state;$('source-pill').dataset.state=state;}
+function setConnection(state,title,note){$('connection-status').textContent=title;$('connection-note').textContent=note;$('connection-status').parentElement.dataset.state=state;$('source-pill').dataset.state=state;$('login-link').hidden=!(canLive&&dataMode==='live'&&authRequired);}
 function clearLive(label='Sin datos'){liveReadings=new Map(equipment.map(e=>[e.key,emptyReading(label)]));lastSuccessfulAt=0;updateReadings();}
-function stopPolling(){generation++;clearTimeout(pollTimer);pollTimer=0;requestController?.abort();requestController=null;$('refresh-live').disabled=false;}
-function schedulePoll(ms=60000){clearTimeout(pollTimer);if(dataMode==='live'&&!document.hidden)pollTimer=setTimeout(pollLive,ms);}
+function stopPolling(){generation++;clearTimeout(pollTimer);pollTimer=0;nextPollAt=0;requestController?.abort();requestController=null;$('refresh-live').disabled=false;}
+function schedulePoll(ms=60000){clearTimeout(pollTimer);nextPollAt=Date.now()+ms;if(dataMode==='live'&&!document.hidden&&!authRequired)pollTimer=setTimeout(pollLive,ms);}
 async function apiGet(path,signal){const h=sessionHeaders(location,storageRead,recoveredBinding,humanAt>0&&Date.now()-humanAt<30000);const r=await fetch('/api/v1'+path,{method:'GET',credentials:'same-origin',headers:h,cache:'no-store',redirect:'error',signal});if(!r.ok){const err=new Error('HTTP '+r.status);err.http=r.status;throw err;}return r.json();}
+async function ensureBinding(signal){if(!storageRead('arca_dgo_browser_session')&&!recoveredBinding){const session=await apiGet('/auth/me',signal);if(signal.aborted)throw new DOMException('Cancelada','AbortError');if(typeof session?.browser_session==='string')recoveredBinding=session.browser_session;}}
+function sessionNeeded(http=401){authRequired=http===401;recoveredBinding='';stopPolling();clearLive();clearHistory('La sesión no está disponible.');$('history-login').hidden=!(authRequired&&canLive);setConnection('error',authRequired?'Sesión requerida':'Acceso no autorizado',authRequired?'Inicia sesión y regresa a esta pestaña.':'La sesión no tiene acceso a la consulta.');}
 async function pollLive(){
  if(!canLive||dataMode!=='live'||document.hidden||requestController)return;
- clearTimeout(pollTimer);const version=generation,controller=new AbortController();requestController=controller;const timeout=setTimeout(()=>controller.abort(),15000);$('refresh-live').disabled=true;
- if(!lastSuccessfulAt)setConnection('loading','Consultando planta…','Esperando respuesta de Durango.');
- let retry=true;
+ clearTimeout(pollTimer);const version=generation,controller=new AbortController();requestController=controller;const started=performance.now(),timeout=setTimeout(()=>controller.abort(),25000);$('refresh-live').disabled=true;
+ const isAuthRetry=authRequired;authRequired=false;
+ if(!lastSuccessfulAt)setConnection('loading',isAuthRetry?'Comprobando sesión…':'Consultando planta…','Esperando respuesta de Durango.');
+ let delay=60000;
  try{
-  if(!storageRead('arca_dgo_browser_session')&&!recoveredBinding){const session=await apiGet('/auth/me',controller.signal);if(version!==generation)return;if(typeof session?.browser_session==='string')recoveredBinding=session.browser_session;}
+  await ensureBinding(controller.signal);if(version!==generation)return;
   const payload=await apiGet('/water/dashboard/dashboard?include_history=false&include_energy_water=false',controller.signal);if(version!==generation||dataMode!=='live')return;
-  liveReadings=decodeSnapshot(payload,equipment);lastSuccessfulAt=Date.now();updateReadings();
-  const available=[...liveReadings.values()].filter(r=>r.flow!==null||r.total!==null).length;
-  setConnection(available?'ok':'error',available?'Conectado a planta':'Sin lecturas disponibles',available?`${available} de ${equipment.length} equipos con lectura · Consulta ${new Date(lastSuccessfulAt).toLocaleTimeString('es-MX',{timeZone:'America/Mexico_City'})}`:'La API respondió sin valores vigentes.');
+  liveReadings=decodeSnapshot(payload,equipment);lastSuccessfulAt=Date.now();failures=0;updateReadings();
+  const available=[...liveReadings.values()].filter(r=>r.flow!==null||r.total!==null).length,seconds=((performance.now()-started)/1000).toFixed(1);
+  setConnection(available?'ok':'error',available?'Conectado a planta':'Sin lecturas disponibles',`${available} de ${equipment.length} equipos con lectura · Consulta ${new Date(lastSuccessfulAt).toLocaleTimeString('es-MX',{timeZone:'America/Mexico_City'})} · ${seconds} s`);
  }catch(err){
   if(version!==generation||dataMode!=='live')return;
-  clearLive();
-  if(err.http===401||err.http===403){recoveredBinding='';retry=false;setConnection('error',err.http===401?'Sesión requerida':'Acceso no autorizado','Inicia sesión en el dashboard y pulsa Actualizar.');}
-  else{setConnection('error','Datos no disponibles','No fue posible consultar planta. Se reintentará en un minuto.');}
- }finally{clearTimeout(timeout);if(version===generation&&requestController===controller){requestController=null;$('refresh-live').disabled=false;if(retry)schedulePoll();}}
+  if(err.http===401||err.http===403){sessionNeeded(err.http);return;}
+  clearLive();delay=nextRetry(++failures);setConnection('error','Datos no disponibles',`Reintento en ${delay/1000} s · ${((performance.now()-started)/1000).toFixed(1)} s de consulta.`);
+ }finally{clearTimeout(timeout);if(version===generation&&requestController===controller){requestController=null;$('refresh-live').disabled=false;schedulePoll(delay);}}
 }
-function changeSource(mode){stopPolling();dataMode=mode==='live'&&canLive?'live':'demo';$('data-source').value=dataMode;recoveredBinding='';lastSuccessfulAt=0;liveReadings=new Map();$('source-label').textContent=dataMode==='live'?'Planta en vivo':'Simulación';$('refresh-live').hidden=dataMode!=='live';$('dashboard-link').hidden=!canLive;$('flow-legend').textContent=dataMode==='live'?'Flujo local medido':'Flujo local simulado';$('motion-note').textContent=dataMode==='live'?'Sin telemetría de marcha. La maquinaria permanece fija.':'Movimiento ilustrativo, independiente del caudal.';updateReadings();if(dataMode==='live'){setConnection('loading','Consultando planta…','Esperando respuesta de Durango.');pollLive();}else setConnection('demo','Modo de simulación','Lecturas de demostración.');}
+// History is a single-equipment, on-demand request. No background history polling.
+let historyController=null, historyVersion=0, historyData=null, historyEquipment=null, historyMode=null;
+const dialog=$('history-dialog');
+function historyStatus(message,state=''){ $('history-status').textContent=message;$('history-status').dataset.state=state; }
+function clearHistory(message='Selecciona un periodo y consulta.'){
+ historyVersion++;historyController?.abort();historyController=null;historyData=null;$('history-result').hidden=true;$('history-chart').replaceChildren();$('history-rows').replaceChildren();$('history-tooltip').textContent='—';$('history-load').disabled=false;$('history-login').hidden=true;historyStatus(message);
+}
+const svgNS='http://www.w3.org/2000/svg';
+function svgElement(name,attrs={},text=''){const el=document.createElementNS(svgNS,name);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(text)el.textContent=text;return el;}
+const shortStamp=(stamp,dayOnly=false)=>dayOnly?stamp.slice(0,10):stamp.slice(0,10)+' '+stamp.slice(11,16);
+function drawHistory(){
+ if(!historyData)return;const {points}=historyData.series,metric=$('history-metric').value,info=historyMetrics[metric],stats=metricStats(points,metric),svg=$('history-chart');svg.replaceChildren();
+ for(const [id,key] of [['history-min','min'],['history-max','max'],['history-last','last']])$(id).textContent=stats[key]===null?'—':`${fmt(stats[key])} ${info.unit}`;
+ svg.setAttribute('aria-label',`${info.label}, ${historyEquipment.name}, ${stats.count} intervalos con lectura`);
+ if(!stats.count){svg.append(svgElement('text',{x:380,y:120,'text-anchor':'middle',class:'empty'},'Sin lecturas para esta métrica'));return;}
+ const left=78,right=738,top=20,bottom=198,span=Math.max(1,points.length-1),x=i=>left+(right-left)*i/span;
+ let lo=metric==='total'?stats.min:0,hi=stats.max;if(hi===lo){const d=Math.max(1,Math.abs(hi)*.01);lo=Math.max(0,lo-d);hi+=d;}else hi+=(hi-lo)*.08;
+ const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);svg.append(svgElement('line',{x1:left,x2:right,y1:yy,y2:yy,class:'grid'}),svgElement('text',{x:left-8,y:yy+4,'text-anchor':'end',class:'axis'},fmt(v)));}
+ for(const i of new Set([0,Math.round((points.length-1)/2),points.length-1])){const p=points[i];if(!p)continue;svg.append(svgElement('text',{x:x(i),y:221,class:'axis','text-anchor':i===0?'start':i===points.length-1?'end':'middle'},shortStamp(p.stamp,historyData.query.aggregation==='daily').slice(5)));}
+ let path='',started=false;for(const [i,p] of points.entries()){const v=p[metric];if(v===null){started=false;continue;}path+=`${started?'L':'M'}${x(i).toFixed(2)},${y(v).toFixed(2)} `;started=true;}
+ svg.append(svgElement('path',{d:path,class:'series'}));for(const [i,p] of points.entries()){if(p[metric]!==null&&(points.length<=100||points[i-1]?.[metric]==null&&points[i+1]?.[metric]==null))svg.append(svgElement('circle',{cx:x(i),cy:y(p[metric]),r:2.6,class:'sample'}));}
+ const i=Number($('history-point').value),p=points[i];if(p){svg.append(svgElement('line',{x1:x(i),x2:x(i),y1:top,y2:bottom,class:'cursor'}));if(p[metric]!==null)svg.append(svgElement('circle',{cx:x(i),cy:y(p[metric]),r:5,class:'selected'}));}
+}
+function updateHistoryPoint(){if(!historyData)return;const i=Number($('history-point').value),p=historyData.series.points[i],metric=$('history-metric').value,info=historyMetrics[metric];$('history-tooltip').textContent=p?`${shortStamp(p.stamp,historyData.query.aggregation==='daily')} · ${p[metric]===null?'Sin datos':fmt(p[metric])+' '+info.unit}`:'Sin intervalos';for(const row of $('history-rows').children)row.dataset.selected=String(Number(row.dataset.index)===i);drawHistory();}
+function presentHistory(series,query){historyData={series,query};const points=series.points;$('history-result').hidden=false;$('history-period').textContent=`${query.start} al ${query.end}`;$('history-notice').hidden=!(series.notice||series.future);$('history-notice').textContent=[series.notice,series.future?'El día actual incluye únicamente intervalos disponibles.':''].filter(Boolean).join(' · ');const range=$('history-point');range.max=String(Math.max(0,points.length-1));range.value=String(Math.max(0,points.length-1));range.disabled=!points.length;const fragment=document.createDocumentFragment();for(const [i,p] of points.entries()){const row=document.createElement('tr');row.dataset.index=String(i);for(const [j,v] of [shortStamp(p.stamp,query.aggregation==='daily'),fmt(p.flow),fmt(p.total),fmt(p.volume)].entries()){const cell=document.createElement(j===0?'th':'td');if(j===0)cell.scope='row';cell.textContent=v;row.append(cell);}fragment.append(row);}$('history-rows').replaceChildren(fragment);historyStatus(points.some(p=>p.flow!==null||p.total!==null||p.volume!==null)?'Consulta completada.':'No hay lecturas disponibles en este periodo.');updateHistoryPoint();}
+async function loadHistory(){
+ if(!dialog.open||!historyEquipment)return;clearHistory('Consultando histórico…');const version=historyVersion,e=historyEquipment,mode=historyMode;
+ let query;try{query=historyQuery(e,$('history-start').value,$('history-end').value,$('history-aggregation').value);}catch(err){historyStatus(err.message,'error');return;}
+ if(mode==='demo'){presentHistory(demoHistory(e,query),query);return;}
+ if(!canLive||mode!==dataMode)return;
+ const controller=new AbortController();historyController=controller;$('history-load').disabled=true;const timeout=setTimeout(()=>controller.abort(),45000);
+ try{await ensureBinding(controller.signal);const result=await apiGet(query.path,controller.signal);if(version!==historyVersion||!dialog.open||mode!==dataMode)return;presentHistory(decodeHistory(result,e,query),query);}
+ catch(err){if(version!==historyVersion||!dialog.open)return;if(err.http===401||err.http===403){sessionNeeded(err.http);historyStatus(err.http===401?'Inicia sesión para consultar el histórico.':'Acceso no autorizado.','error');}else historyStatus(err.name==='AbortError'?'La consulta tardó demasiado. Intenta un periodo menor.':'No fue posible obtener el histórico. Comprueba el periodo o vuelve a consultar.','error');}
+ finally{clearTimeout(timeout);if(version===historyVersion){historyController=null;$('history-load').disabled=false;}}
+}
+$('history-open').onclick=()=>{historyEquipment=selected;historyMode=dataMode;clearHistory();const today=plantDay();$('history-title').textContent=selected.name;$('history-origin').textContent=dataMode==='live'?'HISTÓRICO · PLANTA':'HISTÓRICO · SIMULACIÓN';$('history-start').value=today;$('history-end').value=today;$('history-start').max=today;$('history-end').max=today;$('history-aggregation').value='hourly';$('history-metric').value='flow';dialog.showModal();loadHistory();};
+$('history-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>clearHistory());$('history-form').addEventListener('submit',e=>{e.preventDefault();loadHistory();});$('history-metric').onchange=updateHistoryPoint;$('history-point').oninput=updateHistoryPoint;
+for(const id of ['history-start','history-end','history-aggregation'])$(id).addEventListener('change',()=>clearHistory('Periodo modificado. Pulsa Consultar.'));
+function changeSource(mode){stopPolling();if(dialog.open)dialog.close();clearHistory();dataMode=mode==='live'&&canLive?'live':'demo';$('data-source').value=dataMode;recoveredBinding='';lastSuccessfulAt=0;failures=0;authRequired=false;liveReadings=new Map();$('source-label').textContent=dataMode==='live'?'Planta en vivo':'Simulación';$('refresh-live').hidden=dataMode!=='live';$('dashboard-link').hidden=!canLive;$('flow-legend').textContent=dataMode==='live'?'Flujo local medido':'Flujo local simulado';$('motion-note').textContent=dataMode==='live'?'Sin telemetría de marcha. La maquinaria permanece fija.':'Movimiento ilustrativo, independiente del caudal.';updateReadings();if(dataMode==='live'){setConnection('loading','Consultando planta…','Esperando respuesta de Durango.');pollLive();}else setConnection('demo','Modo de simulación','Lecturas de demostración.');}
 $('data-source').querySelector('option[value="live"]').disabled=!canLive;
 $('data-source').addEventListener('change',e=>changeSource(e.target.value));$('refresh-live').addEventListener('click',()=>pollLive());
-function invalidateSession(){if(dataMode!=='live')return;stopPolling();recoveredBinding='';clearLive();setConnection('error','Sesión requerida','Inicia sesión en el dashboard y pulsa Actualizar.');}
-window.addEventListener('storage',e=>{if(e.key==='arca_dgo_browser_session'||e.key===null){invalidateSession();}});
-try{const channel=new BroadcastChannel('arca-dgo-auth');channel.addEventListener('message',e=>{if(['session-cleared','session-updated'].includes(e.data?.type))invalidateSession();});}catch{}
-document.addEventListener('visibilitychange',()=>{if(dataMode!=='live')return;stopPolling();clearLive();if(!document.hidden)pollLive();});
-window.addEventListener('pagehide',()=>{stopPolling();if(dataMode==='live')clearLive();});window.addEventListener('pageshow',e=>{if(e.persisted&&dataMode==='live')pollLive();});
-window.addEventListener('offline',()=>{if(dataMode==='live'){stopPolling();clearLive();setConnection('error','Sin conexión','Esperando recuperar la conexión.');}});window.addEventListener('online',()=>{if(dataMode==='live')pollLive();});
+function invalidateSession(updated=false){if(dataMode!=='live')return;sessionNeeded();if(updated&&!document.hidden)pollLive();}
+window.addEventListener('storage',e=>{if(e.key==='arca_dgo_browser_session'||e.key===null)invalidateSession(Boolean(e.newValue));});
+try{const channel=new BroadcastChannel('arca-dgo-auth');channel.addEventListener('message',e=>{if(['session-cleared','session-updated'].includes(e.data?.type))invalidateSession(e.data.type==='session-updated');});}catch{}
+// Keep an in-flight request when a tab is temporarily hidden. Resume only when due or authentication is needed.
+function resumeLive(){if(dataMode!=='live'||document.hidden||requestController)return;if(authRequired||!nextPollAt||Date.now()>=nextPollAt){if(lastSuccessfulAt&&Date.now()-lastSuccessfulAt>120000)clearLive();pollLive();}else schedulePoll(Math.max(0,nextPollAt-Date.now()));}
+document.addEventListener('visibilitychange',()=>{if(dataMode!=='live')return;if(document.hidden){clearTimeout(pollTimer);pollTimer=0;}else resumeLive();});window.addEventListener('focus',()=>{if(authRequired)resumeLive();});
+window.addEventListener('pagehide',()=>{stopPolling();clearHistory();if(dataMode==='live')clearLive();});window.addEventListener('pageshow',e=>{if(e.persisted&&dataMode==='live')resumeLive();});
+window.addEventListener('offline',()=>{if(dataMode==='live'){stopPolling();clearLive();clearHistory('Sin conexión.');setConnection('error','Sin conexión','Esperando recuperar la conexión.');}});window.addEventListener('online',()=>{if(dataMode==='live')resumeLive();});
 changeSource(dataMode);
