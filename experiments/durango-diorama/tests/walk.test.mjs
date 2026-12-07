@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {walkStart,walkEye,walkLook,walkObstacles,walkFree,walkMove,walkFocus,walkBasis,walkProject,walkNear} from '../walk.js';
+import {equipment} from '../catalog.js';
+const boxes=walkObstacles(equipment,true),close=(a,b,t=1e-6)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
+test('spawn and every equipment approach are on unobstructed central path',()=>{for(const w of [walkStart(),...equipment.map(walkFocus)])assert.ok(walkFree(w.x,w.z,boxes));});
+test('movement follows perspective heading, diagonal speed is normalized',()=>{const w={x:0,z:0,yaw:Math.PI/2,pitch:0},a=walkMove(w,1,0,1,[]),b=walkMove(w,0,1,1,[]),c=walkMove(w,1,1,1,[]);close(a.x,1);close(a.z,0);close(b.x,0);close(b.z,1);close(Math.hypot(c.x,c.z),1);});
+test('site edges and equipment pads cannot be crossed by large movement steps',()=>{let w={x:0,z:0,yaw:Math.PI/2,pitch:0};w=walkMove(w,1,0,100,boxes);assert.ok(w.x<=16.8&&w.x>15);w=walkFocus(equipment[2]);w=walkMove(w,1,0,10,boxes);assert.ok(w.z>-2&&walkFree(w.x,w.z,boxes));});
+test('overhead crossing remains open while conceptual low headers are blocked',()=>{assert.ok(walkFree(16.5,0,boxes));assert.ok(!walkFree(5,-2.24,boxes));assert.ok(walkFree(5,-2.24,walkObstacles(equipment,false)));});
+test('pitch clamp and yaw wrap protect camera',()=>{let w=walkLook(walkStart(),1000,9);assert.equal(w.pitch,1.15);assert.ok(w.yaw<=Math.PI&&w.yaw>=-Math.PI);assert.equal(walkLook(w,0,-9).pitch,-1.15);});
+test('perspective projects front objects, rejects behind and near points, respects aspect',()=>{const w={x:0,z:0,yaw:0,pitch:0},b=walkBasis(w,2);let [x,y]=walkProject([0,walkEye,10],b,800,400);close(x,400);close(y,200);assert.equal(walkProject([0,walkEye,-5],b,800,400)[0],Infinity);assert.equal(walkProject([0,walkEye,walkNear/2],b,800,400)[0],Infinity);const a=walkProject([-1,walkEye,3],b,800,400),c=walkProject([-1,walkEye,6],b,800,400);assert.ok(a[0]>c[0]&&c[0]>400);});

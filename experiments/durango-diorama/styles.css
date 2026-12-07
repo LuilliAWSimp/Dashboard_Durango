@@ -63,3 +63,9 @@ header{height:54px;padding:0 22px}main{max-width:2000px;padding:16px 22px 14px}.
 .perf-option{display:flex;align-items:center;gap:8px;min-height:38px;font-size:13px;color:var(--ink)}.perf-option input{width:16px;height:16px;accent-color:#32b5d7}.perf-details{font-size:11px;line-height:1.5;color:var(--muted);white-space:normal;padding:7px 0;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}.perf-option:has(input:disabled){opacity:.65}
 
 .settings-popover{max-height:min(70dvh,440px);overflow-y:auto;overscroll-behavior:contain}
+
+/* DGO-3D09: optional first-person camera, without adding persistent dashboard panels. */
+#walk-toggle[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}#walk-toggle:disabled{opacity:.65}#scene.walking canvas{cursor:crosshair}#scene.walking .label{max-width:170px;overflow:hidden;text-overflow:ellipsis}.walk-controls{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0}.walk-controls[hidden],#orbit-controls[hidden]{display:none!important}.walk-keys{display:flex;gap:4px;flex-wrap:wrap}.walk-keys button{min-width:34px;min-height:34px;padding:4px 8px;background:transparent}.walk-help{font-size:11px;color:var(--muted);line-height:1.4}.view-tools #walk-toggle{white-space:nowrap}.viewer:has(#scene.walking) .view-bottom{display:flex;flex-wrap:wrap;justify-content:space-between}.viewer:has(#scene.walking) .view-bottom .legend{flex:1 1 100%}.viewer:has(#scene.walking) .walk-controls{flex:1}.viewer:has(#scene.walking) .view-bottom .perf{margin-left:auto}
+@media(max-width:760px){.walk-keys button{min-width:44px;min-height:44px}.walk-help{display:none}.viewer:has(#scene.walking){height:490px}.view-tools{justify-content:flex-end}.view-tools #walk-toggle{min-height:44px}}
+
+.walk-touch-help{display:none;font-size:11px;color:var(--muted)}@media(max-width:760px){.walk-touch-help{display:block}}

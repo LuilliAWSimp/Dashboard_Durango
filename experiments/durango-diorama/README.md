@@ -1,3 +1,18 @@
+# DGO-3D09 — Recorrido en primera persona
+
+Aplicar sobre DGO-3D08C en la rama `diorama`. Commit: `DGO-3D09 - Exploracion en primera persona de la maqueta industrial`.
+
+- Botón **Recorrer planta** en la barra de la maqueta. Cámara de perspectiva real (campo vertical 65°, altura conceptual 1.65 unidades, recorte 0.06–100 unidades), independiente de la cámara isométrica. Al salir se recuperan orientación, zoom y centro anteriores. Restablecer vuelve al punto de inicio del recorrido cuando está activo.
+- Enfocar equipo lleva a un punto libre en la vía central frente al equipo seleccionado. WASD mueve, flechas cambian dirección y altura de la mirada, arrastrar con ratón/dedo cambia la mirada; Esc o Vista general permiten salir. Se incluyen botones para desplazamiento y giro en pantallas táctiles; no se requiere capturar el puntero ni entrar a pantalla completa. Si el foco abandona la escena, se liberan las teclas de movimiento.
+- Límites aproximados de la maqueta y colisiones conservadoras con bases, luminarias y red conceptual visible (colectores bajos y soportes). No es un plano real, un simulador de seguridad ni una representación de accesos físicos. Las colisiones son cajas simplificadas, no mallas de precisión; el recorrido prioriza vías libres y no permite entrar a los equipos. Las etiquetas fuera del encuadre o a más de 18 unidades se ocultan; no se comprueba oclusión por objetos intermedios.
+- El recorrido conserva los cuatro KPIs, distribución de agua, selección de equipos, históricos, temas, iluminación, ajuste de FPS y resolución dinámica. Pausar detiene maquinaria y pulsos, no la navegación voluntaria. La suspensión gráfica al abrir un histórico o dejar la pestaña se conserva. No agrega endpoints ni modifica lecturas, autenticación, cálculos, SQL Server, BOS, geometría o dashboard principal.
+- Requiere WebGL 2; en vista estática de respaldo se deshabilita Recorrer planta. En Chromium de este entorno WebGL 2 no está disponible ni con SwiftShader. Se verificaron los controles mediante WebGL simulado y 21 pruebas Node (15 previas + 6 de recorrido). No se pudo comprobar la compilación del shader en WebGL real, el aspecto de la perspectiva, la fluidez ni la oclusión visual en GPU; comprobarlos en Brave/Chrome en planta. El modo de respaldo sí se verificó visualmente. No se mide FPS de GPU en esta entrega.
+- En planta reemplazar solo `frontend/public/diorama/index.html` y recargar con Ctrl+Shift+R; no fusionar ramas. Reconstrucción: `python build_portable.py`. Pruebas: `node --test tests/*.test.mjs`.
+
+Siguiente: DGO-3D10, integración con el dashboard (sin sustituirlo hasta decidir cómo publicar la función).
+
+---
+
 # DGO-3D08C — Optimización gráfica
 
 Aplicar sobre DGO-3D08B, rama `diorama`. Commit: `DGO-3D08C - Renderizado adaptativo y optimizacion grafica del diorama`.
