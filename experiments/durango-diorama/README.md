@@ -1,10 +1,21 @@
-# DGO-3D07 — Históricos por equipo y acceso a sesión
+# DGO-3D08 — Vista operativa, KPIs y distribución de agua
 
 ## Aplicación local y Git
 
-Aplicar sobre DGO-3D06, en la rama `diorama`. Extraer el ZIP en la raíz de `Dashboard_Durango`, conservar la estructura y aceptar los reemplazos. Commit: `DGO-3D07 - Historicos por equipo acceso a sesion y conexion`.
+Aplicar sobre DGO-3D07, en la rama `diorama`. Extraer el ZIP en la raíz de Dashboard_Durango y aceptar los reemplazos. Commit: `DGO-3D08 - Rediseño operativo KPIs y distribucion de agua`.
 
-El archivo `experiments/durango-diorama/Abrir Diorama Durango.html` conserva la simulación sin conexión. No permite el modo real mediante `file://`. Las fuentes están en `index.html`, `styles.css`, `catalog.js`, `live.js`, `history.js` y `app.js`. Desde esa carpeta, `python build_portable.py` genera tanto el HTML local como `frontend/public/diorama/index.html`. El catálogo no cambia. Node 22 permite ejecutar `node --test tests/*.test.mjs`.
+Para publicar en planta sustituir únicamente `frontend/public/diorama/index.html`, igual que DGO-3D07. Se mantiene el dashboard estable y su autenticación. Abrir `https://durango.dashboardrsrc.com.mx/diorama/index.html` y actualizar con Ctrl+Shift+R. La simulación local sigue disponible en `experiments/durango-diorama/Abrir Diorama Durango.html`. Regenerar ambos HTML con `python build_portable.py`. Pruebas: `node --test tests/*.test.mjs` (Node 22).
+
+## Cambios DGO-3D08
+
+- Vista operativa de tres columnas en pantallas amplias: distribución, escena 3D y equipo seleccionado. En pantallas menores los paneles se reordenan. Tema oscuro inicial, modo claro conservado. El encuadre se calcula mediante los límites proyectados de la base, en lugar de reservar márgenes fijos; no cambia el modelo industrial ni su red conceptual.
+- Seis KPIs: bombeo observado, caudal actual de pozos, volúmenes de líneas/lavadoras/jarabes y equipos con lectura. El caudal instantáneo se conserva separado del volumen por fecha. Los grupos incompletos muestran subtotal disponible y se identifican como parciales; no se sustituyen nulos por ceros.
+- Un GET adicional de solo lectura, `/api/v1/water/dashboard/balance?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&include_history=false&include_energy_water=false&force_refresh=false`, después del primer snapshot exitoso, con las mismas cookies y cabeceras. Se utiliza `period_data.items` (identidad por clave y sensor, no por nombre) y `validated_volume_m3`; no se recalcula desde totalizadores ni se suman históricos individuales. Se aprovecha la caché existente. Refresco de volumen del día como máximo cada 120 s tras un snapshot válido, salvo consulta manual; selección de otro día bajo demanda. Timeout 45 s. La fecha se interpreta en hora de Durango, intervalo calendario 00:00–00:00 hasta el corte de la API. No equivale a turno ni día operativo especial. Muestra el corte informado por el servidor. Sin sesión o error de conexión se limpian también los volúmenes. No se modifica backend, BOS, SQL ni el contrato hidráulico.
+- La API de balance de Durango (`backend/app/services/durango_balance_service.py`) declara `candidate_arithmetic_enabled=false`: no hay fuente física ni consumos finales aditivos confirmados. Por ello **en vivo** la gráfica usa tres anillos independientes, cada uno compara el volumen observado de un grupo con la suma observada de pozos (referencia matemática, no reparto hidráulico). No se suman los grupos de consumo ni se calcula diferencia de planta, pérdidas o eficiencia. El porcentaje se omite si falta una parte de la base, si el volumen no es fiable/completo o si la base es cero. Si una razón supera el 100%, se conserva el porcentaje numérico y se satura visualmente el anillo. **En simulación** hay un ejemplo ficticio completo de 100 m³, dividido en 58/22/8/12 m³; la diferencia de 12 es exclusivamente ilustrativa. No se mezcla con datos reales. La serie de ejemplo es independiente de los caudales simulados.
+- Ranking de diez sensores por volumen, con color por familia y porcentaje respecto a pozos cuando es válido; barras limitadas visualmente al 100% de la base o normalizadas por el mayor volumen cuando la base no es completa. Selección de equipo desde el ranking. Histórico existente mejorado con barras para volumen, líneas para caudal/totalizador, selección con ratón, clic o deslizador, encabezados de tabla no superpuestos. Sin nuevas fórmulas ni consultas adicionales de histórico.
+- 11 pruebas Node exitosas. Chromium mediante HTML inyectado y API de prueba verifica KPIs, fecha, dona de simulación, anillos de planta, 401, ceros, ranking, histórico, claro/oscuro y ancho móvil de 390 px. No se pudo navegar directamente ni renderizar WebGL acelerado en el entorno; las capturas corresponden al respaldo estático y respuestas ficticias. Pendiente validar el GET de balance con datos reales y medir FPS en planta. No se implementó todavía optimización avanzada de renderizado ni exploración en primera persona.
+
+## Contrato y publicación heredados de DGO-3D07
 
 ## Publicación de prueba en la PC de planta
 
@@ -41,4 +52,4 @@ Iniciar sesión normalmente en el dashboard desde el mismo navegador y mismo ori
 
 Las pruebas Node cubren identidades, estados de lecturas y sesión, construcción y validación de históricos, cero, huecos, límite de fechas, datos ficticios y reintentos. El backend, SQL Server y archivos de autenticación no se modifican. Las ocho pruebas Node pasaron. Chromium con HTML inyectado y API simulada verificó respuesta 401, botón de login y ruta, evento de sesión recuperada, lecturas, históricos bajo demanda, cero y huecos, simulación, sesión vencida y ancho móvil de 390 px. La navegación HTTP fue bloqueada por el entorno; no se probó una sesión real ni el rendimiento WebGL. Las pruebas locales no sustituyen la validación del histórico real de Durango.
 
-Siguiente: DGO-3D08 — Optimización gráfica.
+Siguiente: optimización gráfica y exploración en primera persona; mantener pendiente la conciliación física real hasta verificar el proceso.
